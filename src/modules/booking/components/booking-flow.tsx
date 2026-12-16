@@ -16,6 +16,7 @@ import { createBookingAction, getAvailabilityAction, type DayDTO } from "../acti
 import { initials, whenText, whenTitle } from "../display";
 import { todayLocal } from "../time";
 import type { BookingBarber, BookingService } from "../queries";
+import { canPayInFull, quote, type PaymentMode } from "../pricing";
 import { ChoiceRow } from "./choice-row";
 import { SlotPicker } from "./slot-picker";
 import { TermsSheet, type TermsKind } from "./terms-sheet";
@@ -41,6 +42,7 @@ export function BookingFlow({
   windowDays,
   program,
   rescheduleNoticeMinutes,
+  allowFullPayment,
 }: {
   services: BookingService[];
   barbers: BookingBarber[];
@@ -48,6 +50,7 @@ export function BookingFlow({
   freeEligible: boolean;
   program: LoyaltyProgram;
   rescheduleNoticeMinutes: number;
+  allowFullPayment: boolean;
   windowDays: number;
 }) {
   const router = useRouter();
@@ -60,6 +63,7 @@ export function BookingFlow({
   const [slot, setSlot] = useState<string | null>(null);
   const [customer, setCustomer] = useState(initialCustomer?.name ? initialCustomer : null);
   const [free, setFree] = useState<boolean | null>(null);
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>("sena");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, startSubmit] = useTransition();
@@ -76,12 +80,16 @@ export function BookingFlow({
   const canUseFree = freeEligible && Boolean(service?.countsForLoyalty);
   const [termsOpen, setTermsOpen] = useState(false);
 
-  // Precio final según el beneficio elegido (corte gratis = sin seña; descuento = seña igual).
+  // Precio → descuento del beneficio → seña (% del precio final). El servidor recalcula todo al reservar.
   const useReward = canUseFree && free === true;
   const isFreeCut = useReward && program.reward === "corte_gratis";
   const discountPercent = useReward && program.reward === "descuento" ? program.discountPercent : 0;
-  const totalArs = service ? Math.round((service.priceArs * (100 - discountPercent)) / 100) : 0;
-  const depositArs = service && !isFreeCut ? Math.min(service.depositArs, totalArs) : 0;
+  const pricing = service ? quote(service, { isFree: isFreeCut, discountPercent, mode: "sena" }) : null;
+  const totalArs = pricing?.totalArs ?? 0;
+  const fullOption = pricing ? canPayInFull(pricing, allowFullPayment) : false;
+  const paidInFull = fullOption && paymentMode === "total";
+  /** Lo que se cobra ahora por Mercado Pago. */
+  const depositArs = paidInFull ? totalArs : (pricing?.depositArs ?? 0);
   const termsKind: TermsKind | null = isFreeCut ? "corte_gratis" : depositArs > 0 ? (discountPercent > 0 ? "descuento" : "sena") : null;
 
   const steps: Step[] = [
@@ -140,6 +148,7 @@ export function BookingFlow({
         barberId,
         startsAt: slot,
         useReward,
+        paymentMode: paidInFull ? "total" : "sena",
         termsAccepted: true,
       });
       if (res.ok) {
@@ -244,9 +253,9 @@ export function BookingFlow({
                         <span className="text-label text-ink" data-numeric>
                           {formatArs(s.priceArs)}
                         </span>
-                        {s.depositArs > 0 ? (
+                        {s.depositPercent > 0 ? (
                           <span className="text-caption text-ink-muted" data-numeric>
-                            Seña {formatArs(s.depositArs)}
+                            Seña {formatArs(quote(s, { isFree: false, discountPercent: 0, mode: "sena" }).depositArs)}
                           </span>
                         ) : null}
                       </span>
@@ -376,21 +385,43 @@ export function BookingFlow({
                     description={
                       program.reward === "corte_gratis"
                         ? "No pagás seña."
-                        : `Total ${formatArs(Math.round((service.priceArs * (100 - program.discountPercent)) / 100))} en vez de ${formatArs(service.priceArs)}. La seña se paga igual.`
+                        : rewardQuoteText(service, program.discountPercent)
                     }
                   />
                   <ChoiceRow
                     selected={free === false}
                     onSelect={() => setFree(false)}
                     title="No, lo guardo para otra vez"
-                    description={service.depositArs > 0 ? `Pagás la seña de ${formatArs(service.depositArs)}.` : undefined}
+                    description={
+                      service.depositPercent > 0
+                        ? `Pagás ${formatArs(service.priceArs)}, con una seña de ${formatArs(quote(service, { isFree: false, discountPercent: 0, mode: "sena" }).depositArs)}.`
+                        : undefined
+                    }
+                  />
+                </fieldset>
+              ) : null}
+
+              {fullOption && pricing ? (
+                <fieldset className="flex flex-col gap-3">
+                  <legend className="mb-3 text-title text-ink">¿Cómo pagás?</legend>
+                  <ChoiceRow
+                    selected={paymentMode === "sena"}
+                    onSelect={() => setPaymentMode("sena")}
+                    title={`Dejo la seña de ${formatArs(pricing.depositArs)}`}
+                    description={`El resto, ${formatArs(pricing.totalArs - pricing.depositArs)}, lo pagás en el local.`}
+                  />
+                  <ChoiceRow
+                    selected={paymentMode === "total"}
+                    onSelect={() => setPaymentMode("total")}
+                    title={`Pago el corte completo, ${formatArs(pricing.totalArs)}`}
+                    description="En el local no pagás nada más."
                   />
                 </fieldset>
               ) : null}
 
               <AnimatePresence mode="wait" initial={false}>
                 <motion.p
-                  key={termsKind ?? "none"}
+                  key={`${termsKind ?? "none"}-${paidInFull}`}
                   initial={{ opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0, transition: transition.enter }}
                   exit={{ opacity: 0, transition: transition.exit }}
@@ -398,7 +429,9 @@ export function BookingFlow({
                 >
                   {isFreeCut
                     ? "Si no venís y no reprogramaste antes, perdés el corte gratis."
-                    : depositArs > 0
+                    : paidInFull
+                      ? "Los turnos pagos no se cancelan: si no podés venir, lo reprogramás desde el link que te mandamos por SMS."
+                      : depositArs > 0
                       ? `La seña se descuenta del total (${formatArs(totalArs)}). Los turnos con seña no se cancelan: si no podés venir, lo reprogramás desde el link que te mandamos por SMS.`
                       : "Podés reprogramarlo o cancelarlo desde el link que te mandamos por SMS."}
                 </motion.p>
@@ -449,7 +482,13 @@ export function BookingFlow({
                   disabled={canUseFree && free === null}
                   onClick={() => (termsKind ? setTermsOpen(true) : submit())}
                 >
-                  {isFreeCut ? "Confirmar corte gratis" : depositArs > 0 ? `Pagar seña de ${formatArs(depositArs)}` : "Confirmar turno"}
+                  {isFreeCut
+                    ? "Confirmar corte gratis"
+                    : paidInFull
+                      ? `Pagar ${formatArs(depositArs)}`
+                      : depositArs > 0
+                        ? `Pagar seña de ${formatArs(depositArs)}`
+                        : "Confirmar turno"}
                 </Button>
               ) : null}
               {step === "confirmar" && service && depositArs > 0 ? (
@@ -466,6 +505,7 @@ export function BookingFlow({
           onOpenChange={setTermsOpen}
           kind={termsKind}
           depositArs={depositArs}
+          paidInFull={paidInFull}
           discountPercent={discountPercent}
           cutsRequired={program.cutsRequired}
           rescheduleNoticeMinutes={rescheduleNoticeMinutes}
@@ -475,6 +515,12 @@ export function BookingFlow({
       ) : null}
     </div>
   );
+}
+
+function rewardQuoteText(service: BookingService, discountPercent: number) {
+  const q = quote(service, { isFree: false, discountPercent, mode: "sena" });
+  const total = `Total ${formatArs(q.totalArs)} en vez de ${formatArs(service.priceArs)}.`;
+  return q.depositArs > 0 ? `${total} Seña de ${formatArs(q.depositArs)}.` : total;
 }
 
 function SummaryRow({

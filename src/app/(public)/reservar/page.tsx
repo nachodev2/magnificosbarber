@@ -47,6 +47,7 @@ async function BookingLoader() {
       freeEligible={freeEligible}
       program={program}
       rescheduleNoticeMinutes={settings.booking_reschedule_notice_minutes}
+      allowFullPayment={settings.booking_allow_full_payment}
       windowDays={Math.min(settings.booking_window_days, 31)}
     />
   );

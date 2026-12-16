@@ -18,6 +18,8 @@ export const settingsSchema = z.object({
   booking_min_notice_minutes: z.number().int().min(0).default(60),
   /** Hasta cuántos minutos antes del turno el cliente puede reprogramarlo desde su link. */
   booking_reschedule_notice_minutes: z.number().int().min(0).max(2880).default(120),
+  /** Si al reservar el cliente puede elegir pagar el corte completo en vez de la seña. */
+  booking_allow_full_payment: z.boolean().default(true),
   /** Hasta cuántos días para adelante se puede reservar. */
   booking_window_days: z.number().int().min(1).max(120).default(30),
   /** Tarjeta: cortes que hay que juntar para el beneficio (el siguiente es el beneficio). */

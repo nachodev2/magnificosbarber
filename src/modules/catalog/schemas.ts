@@ -27,13 +27,13 @@ export const serviceSchema = z
       .min(5, "Mínimo 5 minutos.")
       .max(480, "Máximo 8 horas."),
     priceArs: pesos("el precio"),
-    depositArs: pesos("la seña"),
+    depositPercent: z.coerce
+      .number({ error: "Poné el porcentaje de la seña." })
+      .int("Usá un porcentaje entero.")
+      .min(0, "No puede ser negativo.")
+      .max(100, "Máximo 100%."),
     countsForLoyalty: formBoolean,
     active: formBoolean,
-  })
-  .refine((s) => s.depositArs <= s.priceArs, {
-    path: ["depositArs"],
-    message: "La seña no puede ser mayor que el precio.",
   });
 
 export type ServiceInput = z.infer<typeof serviceSchema>;

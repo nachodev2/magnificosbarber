@@ -20,7 +20,7 @@ export type BookingService = {
   description: string | null;
   durationMin: number;
   priceArs: number;
-  depositArs: number;
+  depositPercent: number;
   countsForLoyalty: boolean;
   barberIds: string[];
 };
@@ -45,7 +45,7 @@ export async function getBookingCatalog(): Promise<{ services: BookingService[];
       description: s.description,
       durationMin: s.durationMin,
       priceArs: s.priceArs,
-      depositArs: s.depositArs,
+      depositPercent: s.depositPercent,
       countsForLoyalty: s.countsForLoyalty,
       barberIds: barberRows.filter((b) => links.some((l) => l.serviceId === s.id && l.barberId === b.id)).map((b) => b.id),
     }))
