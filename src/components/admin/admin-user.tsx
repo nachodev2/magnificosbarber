@@ -2,6 +2,7 @@ import { UserRound } from "lucide-react";
 import Link from "next/link";
 import { buttonClasses } from "@/components/ui/button";
 import { requireStaff } from "@/lib/auth/session";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { SignOutButton } from "./sign-out-button";
 
 /** Lee la sesión: va siempre dentro de un <Suspense> (Cache Components). */
@@ -9,6 +10,7 @@ export async function AdminUser() {
   const { user } = await requireStaff();
   return (
     <div className="flex items-center gap-1">
+      <ThemeToggle className="mr-1 hidden sm:inline-flex" />
       <Link
         href="/admin/cuenta"
         aria-label={`Mi cuenta (${user.name})`}

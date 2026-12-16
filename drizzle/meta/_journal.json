@@ -57,6 +57,13 @@
       "when": 1797426834141,
       "tag": "0007_avisos-por-mail-sin-telefono",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797433753876,
+      "tag": "0008_numero-de-cliente",
+      "breakpoints": true
     }
   ]
 }

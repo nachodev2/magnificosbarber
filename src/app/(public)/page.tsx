@@ -1,12 +1,16 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { buttonClasses } from "@/components/ui/button";
 
 export default function HomePage() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-4 pt-12 pb-8 sm:px-6 sm:pt-16">
-      <Logo className="h-auto w-44 text-primary" />
+      <div className="flex items-start justify-between gap-4">
+        <Logo className="h-auto w-44 text-primary" />
+        <ThemeToggle />
+      </div>
 
       <div className="mt-auto flex flex-col gap-6 pt-16">
         <p className="text-overline text-ink-muted">Tucumán · Desde 2024</p>

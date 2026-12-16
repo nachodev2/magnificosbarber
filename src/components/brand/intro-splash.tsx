@@ -1,0 +1,45 @@
+import { WordmarkPaths } from "./_paths/wordmark";
+
+/*
+ * Recortes del logotipo (unidades del viewBox del wordmark): la Í termina en x=185 y la F
+ * empieza en x=192. El alto incluye el acento de la Í, así las dos mitades miden lo mismo.
+ */
+const TOP = "-4 -32 191 188"; // MAGNÍ (con margen para el trazo engrosado)
+const BOTTOM = "188.5 -32 176 188"; // FICOS
+
+/** Clave de sessionStorage: la intro sale una vez por visita (pestaña), no en cada página. */
+const SEEN_KEY = "mb-intro";
+
+/*
+ * Corre antes de pintar la intro: si ya se vio en esta visita, la saca del medio sin animar.
+ * Si no, la marca como vista para la próxima página.
+ */
+const skipScript = `try{if(sessionStorage.getItem("${SEEN_KEY}"))document.documentElement.classList.add("mb-intro-seen");else sessionStorage.setItem("${SEEN_KEY}","1")}catch(e){}`;
+
+/**
+ * Intro al abrir la página: MAGNÍ / FICOS (el logotipo cortado al medio) entran desde el corte,
+ * se quedan un instante y la cámara hace zoom hacia la pantalla mientras el fondo bordó se funde
+ * y aparece el home. ~1,4 s en total, solo CSS (anda antes de que cargue el JS), solo transform
+ * y opacity. Con "reducir movimiento" es un fundido corto. Estilos: .mb-intro en globals.css.
+ */
+export function IntroSplash() {
+  return (
+    <>
+      <script dangerouslySetInnerHTML={{ __html: skipScript }} />
+      <div aria-hidden="true" data-theme="hueso" className="mb-intro">
+        <div className="mb-intro-logo">
+          <span className="mb-intro-line">
+            <svg viewBox={TOP} className="mb-intro-half mb-intro-top" fill="currentColor">
+              <WordmarkPaths uid="intro-top" />
+            </svg>
+          </span>
+          <span className="mb-intro-line">
+            <svg viewBox={BOTTOM} className="mb-intro-half mb-intro-bottom" fill="currentColor">
+              <WordmarkPaths uid="intro-bottom" />
+            </svg>
+          </span>
+        </div>
+      </div>
+    </>
+  );
+}

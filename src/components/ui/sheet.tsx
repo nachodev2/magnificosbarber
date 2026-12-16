@@ -49,7 +49,7 @@ export function Sheet({
       }}
       className={cn("mb-sheet", className)}
     >
-      <div className="flex flex-col gap-4 p-4 pb-bottom-safe sm:p-6">
+      <div className="flex flex-col gap-4 p-4 pb-safe sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
             <h2 id={titleId} className="text-title text-ink">

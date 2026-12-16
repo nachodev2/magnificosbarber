@@ -122,7 +122,7 @@ export function SettingsForm({ settings }: { settings: Settings }) {
       </Group>
 
       <FormMessage state={state} />
-      <div className="sticky bottom-4 flex justify-end">
+      <div className="sticky bottom-sticky-safe flex justify-end">
         <Button type="submit" loading={pending} className="shadow-raise">
           Guardar ajustes
         </Button>
