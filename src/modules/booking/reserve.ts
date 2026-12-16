@@ -1,0 +1,171 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { and, eq, ne } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { appointments } from "@/lib/db/schema";
+import { getSettings } from "@/lib/settings";
+import { canTransition } from "@/modules/appointments/status";
+import type { CustomerSession } from "@/modules/otp";
+import { createPreference } from "@/modules/payments";
+import { getAppointmentDetails } from "./details";
+import { notifyCancelled, notifyConfirmed } from "./notify";
+import { canRedeemFreeCut, expireStaleHolds, getAvailability, getBookingCatalog, hasActiveFreeAppointment } from "./queries";
+import { toLocalDate } from "./time";
+import { hashToken, manageToken, manageUrl } from "./token";
+
+export type BookingResult =
+  | { ok: true; redirectTo: string; external: boolean }
+  | { ok: false; error: string; code?: "slot_taken" | "needs_name" | "free_unavailable" | "payment_error" };
+
+/** Código de Postgres de la restricción de exclusión (el horario ya se ocupó). */
+function isOverlapError(error: unknown): boolean {
+  const e = error as { code?: string; cause?: { code?: string } } | null;
+  return e?.code === "23P01" || e?.cause?.code === "23P01";
+}
+function isUniqueError(error: unknown, constraint: string): boolean {
+  const e = error as { code?: string; constraint?: string; cause?: { code?: string; constraint?: string } } | null;
+  const pg = e?.cause?.code ? e.cause : e;
+  return pg?.code === "23505" && pg?.constraint === constraint;
+}
+
+/**
+ * Reserva un turno. La disponibilidad se recalcula en el servidor y el insert va en una
+ * transacción que primero libera los bloqueos vencidos del barbero; si dos personas toman
+ * el mismo horario a la vez, la restricción de exclusión de Postgres deja pasar a una sola.
+ */
+export async function createBooking(
+  customer: CustomerSession,
+  input: { serviceId: string; barberId: string | null; startsAt: Date; free: boolean },
+): Promise<BookingResult> {
+  if (!customer.name) return { ok: false, error: "Contanos tu nombre para seguir.", code: "needs_name" };
+
+  const catalog = await getBookingCatalog();
+  const service = catalog.services.find((s) => s.id === input.serviceId);
+  if (!service) return { ok: false, error: "Ese servicio ya no está disponible." };
+
+  const date = toLocalDate(input.startsAt);
+  const [day] = await getAvailability({ service, barberId: input.barberId, from: date, days: 1 });
+  const slot = day?.slots.find((s) => s.startsAt.getTime() === input.startsAt.getTime());
+  if (!slot) {
+    return { ok: false, error: "Ese horario se acaba de ocupar. Elegí otro.", code: "slot_taken" };
+  }
+
+  if (input.free) {
+    const allowed =
+      service.countsForLoyalty &&
+      (await canRedeemFreeCut(customer.customerId)) &&
+      !(await hasActiveFreeAppointment(customer.customerId));
+    if (!allowed) {
+      return { ok: false, error: "No tenés un corte gratis disponible para este servicio.", code: "free_unavailable" };
+    }
+  }
+
+  const settings = await getSettings();
+  const needsDeposit = !input.free && service.depositArs > 0;
+  const id = randomUUID();
+
+  // "Primero disponible": se prueba cada barbero libre en ese horario, en el orden del local.
+  const candidates = catalog.barbers.map((b) => b.id).filter((bid) => slot.barberIds.includes(bid));
+  let barberId: string | null = null;
+
+  for (const candidate of candidates) {
+    try {
+      await db.transaction(async (tx) => {
+        await expireStaleHolds(tx, candidate);
+        // Un solo turno sin pagar por cliente: si arrancó otra reserva y la dejó, se libera.
+        await tx
+          .update(appointments)
+          .set({ status: "vencido", holdExpiresAt: null })
+          .where(
+            and(
+              eq(appointments.customerId, customer.customerId),
+              eq(appointments.status, "pendiente_pago"),
+              ne(appointments.id, id),
+            ),
+          );
+        await tx.insert(appointments).values({
+          id,
+          customerId: customer.customerId,
+          barberId: candidate,
+          serviceId: service.id,
+          startsAt: slot.startsAt,
+          endsAt: slot.endsAt,
+          status: needsDeposit ? "pendiente_pago" : "confirmado",
+          isFree: input.free,
+          priceArs: service.priceArs,
+          depositArs: input.free ? 0 : service.depositArs,
+          holdExpiresAt: needsDeposit ? new Date(Date.now() + settings.booking_hold_minutes * 60_000) : null,
+          manageTokenHash: hashToken(manageToken(id)),
+        });
+      });
+      barberId = candidate;
+      break;
+    } catch (error) {
+      if (isOverlapError(error)) continue;
+      if (isUniqueError(error, "appointments_one_active_free_per_customer")) {
+        return { ok: false, error: "Ya tenés un corte gratis reservado.", code: "free_unavailable" };
+      }
+      throw error;
+    }
+  }
+
+  if (!barberId) {
+    return { ok: false, error: "Ese horario se acaba de ocupar. Elegí otro.", code: "slot_taken" };
+  }
+
+  if (!needsDeposit) {
+    await notifyConfirmed(id);
+    return { ok: true, redirectTo: manageUrl(id), external: false };
+  }
+
+  try {
+    const [row] = await db
+      .select({ holdExpiresAt: appointments.holdExpiresAt })
+      .from(appointments)
+      .where(eq(appointments.id, id));
+    const back = manageUrl(id);
+    const pref = await createPreference({
+      kind: "sena",
+      appointmentId: id,
+      items: [{ id: service.id, title: `Seña · ${service.name}`, quantity: 1, unitPriceArs: service.depositArs }],
+      expiresAt: row.holdExpiresAt!,
+      backUrls: { success: `${back}?pago=ok`, pending: `${back}?pago=ok`, failure: `${back}?pago=error` },
+      payer: { name: customer.name },
+    });
+    return { ok: true, redirectTo: pref.initPoint, external: true };
+  } catch (error) {
+    console.error("[booking] no se pudo crear la preferencia de MP", error);
+    await db
+      .update(appointments)
+      .set({ status: "vencido", holdExpiresAt: null })
+      .where(and(eq(appointments.id, id), eq(appointments.status, "pendiente_pago")));
+    return {
+      ok: false,
+      error: "No pudimos abrir Mercado Pago. Probá de nuevo en un momento.",
+      code: "payment_error",
+    };
+  }
+}
+
+/**
+ * El cliente cancela desde su link. Pierde la seña (no hay reembolsos automáticos).
+ * Un turno gratis cancelado no gasta los sellos: el canje se registra recién al finalizar.
+ */
+export async function cancelByToken(token: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const a = await getAppointmentDetails({ token });
+  if (!a) return { ok: false, error: "No encontramos ese turno." };
+  if (!canTransition(a.status, "cancelado")) return { ok: false, error: "Este turno ya no se puede cancelar." };
+  if (a.startsAt <= new Date()) return { ok: false, error: "El turno ya empezó, no se puede cancelar." };
+
+  const [updated] = await db
+    .update(appointments)
+    .set({ status: "cancelado", cancelledAt: new Date(), cancelledBy: "cliente", holdExpiresAt: null })
+    .where(and(eq(appointments.id, a.id), eq(appointments.status, a.status)))
+    .returning({ id: appointments.id });
+  if (!updated) return { ok: false, error: "El turno cambió mientras tanto. Recargá la página." };
+
+  // Si todavía no había pagado la seña, nadie se enteró del turno: no hace falta avisar.
+  if (a.status === "confirmado") await notifyCancelled(a.id);
+  return { ok: true };
+}
+
