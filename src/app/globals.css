@@ -3,27 +3,35 @@
 @import "../styles/theme.css";
 
 /*
- * Lugar para la burbuja "Powered by Netlify" (abajo a la derecha, no se puede sacar en el plan
- * gratis). En el celular las barras fijas de abajo suman este alto para que no tape el botón.
- * El layout pone data-host-badge solo cuando el sitio corre en Netlify.
+ * Lugar para la burbuja "Powered by Netlify" (fija abajo a la derecha; en el plan gratis no se
+ * puede apagar). El layout pone data-host-badge solo cuando el build corre en Netlify, así que en
+ * local y en cualquier otro hosting todo esto vale 0 y no cambia nada. Ver README → "Burbuja de Netlify".
+ *   - Barras fijas de abajo (reserva, carrito, pregunta del corte): pb-bottom-safe.
+ *   - Botones "sticky" de guardar del panel: bottom-sticky-safe.
+ *   - El final de cada página: padding-bottom del body.
  */
 :root {
   --mb-host-badge: 0px;
+  /* Alto del teclado del celu cuando tapa la pantalla (iOS). Lo actualiza KeyboardInset. */
+  --mb-keyboard: 0px;
 }
 [data-host-badge] {
   --mb-host-badge: 4.5rem;
 }
-@media (min-width: 48rem) {
-  [data-host-badge] {
-    --mb-host-badge: 0px;
-  }
+
+/* Barras fijas de abajo: zona segura del iPhone + lugar para la burbuja. */
+@utility pb-bottom-safe {
+  padding-bottom: calc(max(1rem, env(safe-area-inset-bottom)) + var(--mb-host-badge));
 }
 
-/* Padding inferior de barras y hojas fijas: zona segura del iPhone + lugar para la burbuja. */
-@utility pb-bottom-safe {
-  padding-bottom: calc(
-    max(1rem, env(safe-area-inset-bottom)) + var(--mb-host-badge)
-  );
+/* Hojas (bottom sheets): solo la zona segura. Van en el top layer, por encima de la burbuja. */
+@utility pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+/* Botones sticky abajo a la derecha (Guardar del panel): quedan arriba de la burbuja. */
+@utility bottom-sticky-safe {
+  bottom: calc(1rem + var(--mb-host-badge));
 }
 
 /* Base: tipografía, foco y movimiento. Nada de colores sueltos: todo sale de tokens.css. */
@@ -33,7 +41,19 @@
     text-rendering: optimizeLegibility;
   }
 
+  /*
+   * Teclado del celu: el campo enfocado nunca queda tapado (ni por el teclado ni por una barra
+   * fija). Con el teclado abierto se esconden las barras fijas de abajo (data-keyboard, KeyboardInset).
+   */
+  html {
+    scroll-padding-block: 5rem calc(6rem + var(--mb-keyboard));
+  }
+  [data-keyboard] .mb-bottom-bar {
+    display: none;
+  }
+
   body {
+    padding-bottom: var(--mb-host-badge);
     background: var(--mb-surface);
     color: var(--mb-ink);
     font-family: var(--font-sans);
@@ -76,10 +96,13 @@
 /* Sheet (src/components/ui/sheet.tsx): bottom sheet en móvil, modal desde sm. */
 @layer components {
   .mb-sheet {
-    margin: auto auto 0;
+    /* Con el teclado abierto en iOS la hoja sube con él (en Android ya se achica la pantalla). */
+    margin: auto auto var(--mb-keyboard);
     width: 100%;
     max-width: 100%;
-    max-height: 90dvh;
+    max-height: calc(90dvh - var(--mb-keyboard));
+    overflow-y: auto;
+    overscroll-behavior: contain;
     border: 1px solid var(--mb-line);
     border-bottom: 0;
     border-radius: 8px 8px 0 0;
@@ -135,6 +158,92 @@
         transform: scale(0.96);
         opacity: 0;
       }
+    }
+  }
+}
+
+/*
+ * Intro (src/components/brand/intro-splash.tsx). Línea de tiempo:
+ *   0–560 ms   MAGNÍ sube y FICOS baja desde el corte (ease-out fuerte, FICOS 80 ms después)
+ *   560–820 ms quieto, para que se lea
+ *   820–1380   zoom hacia la pantalla (ease-in: arranca suave y se va)
+ *   1000–1420  el bordó se funde y aparece la página
+ */
+@layer components {
+  .mb-intro {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483000;
+    display: grid;
+    place-items: center;
+    background: var(--mb-primary);
+    color: var(--mb-on-primary);
+    pointer-events: none;
+    animation: mb-intro-fade 420ms var(--mb-ease-out) 1000ms both;
+  }
+  .mb-intro-seen .mb-intro {
+    display: none;
+  }
+  .mb-intro-logo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: min(1.5vw, 0.5rem);
+    animation: mb-intro-zoom 560ms cubic-bezier(0.5, 0, 0.75, 0) 820ms both;
+    will-change: transform;
+  }
+  /* Cada mitad vive en su "ranura": entra desde el corte, no desde afuera de la pantalla. */
+  .mb-intro-line {
+    display: block;
+    overflow: hidden;
+    padding-inline: 0.25rem;
+  }
+  .mb-intro-half {
+    display: block;
+    height: min(34vw, 11rem);
+    width: auto;
+    /* El logotipo es de trazo fino: en grande se engrosa un poco para que tenga peso de cartel. */
+    stroke: currentColor;
+    stroke-width: 3.5;
+    stroke-linejoin: miter;
+  }
+  .mb-intro-top {
+    animation: mb-intro-from-below 560ms var(--mb-ease-out) both;
+  }
+  .mb-intro-bottom {
+    animation: mb-intro-from-above 560ms var(--mb-ease-out) 80ms both;
+  }
+
+  @keyframes mb-intro-from-below {
+    from {
+      transform: translateY(105%);
+    }
+  }
+  @keyframes mb-intro-from-above {
+    from {
+      transform: translateY(-105%);
+    }
+  }
+  @keyframes mb-intro-zoom {
+    to {
+      transform: scale(14);
+    }
+  }
+  @keyframes mb-intro-fade {
+    to {
+      opacity: 0;
+      visibility: hidden;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mb-intro {
+      animation: mb-intro-fade 240ms var(--mb-ease-out) 500ms both;
+    }
+    .mb-intro-logo,
+    .mb-intro-top,
+    .mb-intro-bottom {
+      animation: none;
     }
   }
 }

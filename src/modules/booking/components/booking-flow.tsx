@@ -175,7 +175,7 @@ export function BookingFlow({
   }
 
   return (
-    <div className="flex flex-col gap-8 pb-[calc(11rem+var(--mb-host-badge))]">
+    <div className="flex flex-col gap-8 pb-44">
       {/* Progreso: una barra que crece con transform, sin animar width. */}
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-4">
@@ -454,7 +454,7 @@ export function BookingFlow({
             initial={{ y: "100%" }}
             animate={{ y: 0, transition: transition.sheet }}
             exit={{ y: "100%", transition: { duration: 0.16, ease: ease.out } }}
-            className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface-raised shadow-raise"
+            className="mb-bottom-bar fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface-raised shadow-raise"
           >
             <div className="mx-auto flex w-full max-w-xl flex-col gap-3 px-4 pt-4 pb-bottom-safe sm:px-6">
               {step === "horario" && slot ? (

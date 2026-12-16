@@ -55,3 +55,8 @@ export function formatShortDate(date: Date) {
   const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
   return `${get("day")} ${get("month").replace(".", "")} ${get("year")}`;
 }
+
+/** "12/24": mes y año cortos, como el "desde" de una tarjeta. */
+export function formatMonthYear(date: Date) {
+  return new Intl.DateTimeFormat("es-AR", { month: "2-digit", year: "2-digit", timeZone: BUSINESS_TIME_ZONE }).format(date);
+}

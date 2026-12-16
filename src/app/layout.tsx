@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, Big_Shoulders } from "next/font/google";
 import { Providers } from "@/components/providers";
+import { THEME_BAR_COLOR, themeInitScript } from "@/lib/theme";
 import "./globals.css";
 
 const archivo = Archivo({
@@ -28,9 +29,14 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#efe9e1",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: THEME_BAR_COLOR.hueso },
+    { media: "(prefers-color-scheme: dark)", color: THEME_BAR_COLOR.bordo },
+  ],
   width: "device-width",
   initialScale: 1,
+  // Android: el teclado achica la pantalla en vez de taparla (iOS lo maneja KeyboardInset).
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -38,9 +44,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="es-AR"
       data-theme="hueso"
+      suppressHydrationWarning
       data-host-badge={process.env.NETLIFY ? "" : undefined}
       className={`${archivo.variable} ${bigShoulders.variable}`}
     >
+      <head>
+        {/* Tema antes de pintar: sin parpadeo de claro a oscuro. */}
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body className="min-h-dvh">
         <Providers>{children}</Providers>
       </body>

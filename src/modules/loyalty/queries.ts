@@ -109,7 +109,13 @@ export async function getNextAppointment(customerId: string, now = new Date()): 
 /** Todo lo que muestra la tarjeta pública. null si el cliente no existe. */
 export async function getLoyaltyCard(customerId: string, now = new Date()) {
   const [customer] = await db
-    .select({ id: customers.id, name: customers.name, createdAt: customers.createdAt })
+    .select({
+      id: customers.id,
+      number: customers.number,
+      name: customers.name,
+      phone: customers.phone,
+      createdAt: customers.createdAt,
+    })
     .from(customers)
     .where(eq(customers.id, customerId))
     .limit(1);
@@ -126,7 +132,15 @@ export async function getLoyaltyCard(customerId: string, now = new Date()) {
   const lostFree = history.find((e) => e.kind === "perdida_ausencia" && e.createdAt.getTime() >= noticeFrom);
 
   return {
-    customer: { id: customer.id, firstName: customer.name?.trim().split(/\s+/)[0] ?? null },
+    customer: {
+      id: customer.id,
+      number: customer.number,
+      name: customer.name?.trim() || null,
+      firstName: customer.name?.trim().split(/\s+/)[0] ?? null,
+      memberSince: customer.createdAt,
+      /** Últimos 4 del celular, como el final de una tarjeta. */
+      phoneLast4: customer.phone.replace(/\D/g, "").slice(-4),
+    },
     state: cardStateFromBalance(balance, program.cutsRequired),
     program,
     history,

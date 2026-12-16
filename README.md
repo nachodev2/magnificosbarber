@@ -227,6 +227,45 @@ para títulos y Archivo para UI) **todavía no está aprobada por el cliente**. 
 
 Logos en `public/brand/`.
 
+### Tema claro / oscuro
+
+- Dos temas en `src/styles/tokens.css`: `hueso` (claro) y `bordo` (oscuro, la paleta invertida: fondo bordó,
+  texto y botón principal en hueso). Los componentes no cambian: todo sale de los tokens.
+- Por defecto sigue al celu (`prefers-color-scheme`). El selector `<ThemeToggle>` (home, header del panel y
+  Mi cuenta) permite fijar claro u oscuro; se guarda en `localStorage` (`mb-theme`). La lógica está en
+  `src/lib/theme.ts`; un script en `<head>` aplica el tema antes de pintar para que no parpadee.
+
+### Intro
+
+`src/components/brand/intro-splash.tsx` (estilos `.mb-intro` en `globals.css`): MAGNÍ / FICOS entran desde el
+corte, zoom hacia la pantalla y fundido al home. Solo CSS, ~1,4 s, una vez por visita (`sessionStorage`), solo en
+páginas públicas. Con "reducir movimiento" es un fundido corto.
+
+### Teclado del celu
+
+- Android: `interactiveWidget: "resizes-content"` en el viewport (`app/layout.tsx`): el teclado achica la
+  pantalla en vez de taparla.
+- iOS: `src/components/keyboard-inset.tsx` mide el teclado (`visualViewport`) en `--mb-keyboard`; las hojas
+  (`.mb-sheet`) suben ese alto. Con un campo enfocado en pantalla táctil pone `data-keyboard` en `<html>`, que
+  esconde las barras fijas de abajo (clase `mb-bottom-bar`) y centra el campo en lo que queda visible.
+- Una barra fija nueva abajo: clase `mb-bottom-bar` + `pb-bottom-safe`.
+
+### Burbuja "Powered by Netlify"
+
+En el plan gratis de Netlify aparece una burbuja fija abajo a la derecha que no se puede apagar. Para que no tape
+nada, cuando el build corre en Netlify (`NETLIFY=true`) el layout pone `data-host-badge` en `<html>` y la variable
+`--mb-host-badge` vale 4.5rem. La usan:
+
+- `pb-bottom-safe`: barras fijas de abajo (reserva, carrito, "¿Empezó el corte?").
+- `bottom-sticky-safe`: botones sticky de Guardar del panel.
+- El `padding-bottom` del `body`, para que el final de cada página quede arriba de la burbuja.
+
+**Al pasar a Cloudflare (u otro hosting sin burbuja) no hay que tocar nada:** sin `NETLIFY` la variable vale 0 y
+todo queda como antes. Si querés limpiar el código: borrá `data-host-badge` en `src/app/layout.tsx`, el bloque
+"Lugar para la burbuja" y el `padding-bottom` del `body` en `src/app/globals.css`, y dejá `pb-bottom-safe` y
+`bottom-sticky-safe` como `max(1rem, env(safe-area-inset-bottom))` y `1rem` (o reemplazalos por `pb-safe` y
+`bottom-4`). Hay que hacerlo en la misma tanda que el cambio de hosting, no antes.
+
 ## Deploy (Netlify + Neon, gratis)
 
 Guía paso a paso de dónde sacar cada clave: `guias/credenciales.md` en los archivos del proyecto.
