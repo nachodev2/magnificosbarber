@@ -35,7 +35,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es-AR" data-theme="hueso" className={`${archivo.variable} ${bigShoulders.variable}`}>
+    <html
+      lang="es-AR"
+      data-theme="hueso"
+      data-host-badge={process.env.NETLIFY ? "" : undefined}
+      className={`${archivo.variable} ${bigShoulders.variable}`}
+    >
       <body className="min-h-dvh">
         <Providers>{children}</Providers>
       </body>
