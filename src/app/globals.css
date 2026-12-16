@@ -2,6 +2,30 @@
 @import "../styles/tokens.css";
 @import "../styles/theme.css";
 
+/*
+ * Lugar para la burbuja "Powered by Netlify" (abajo a la derecha, no se puede sacar en el plan
+ * gratis). En el celular las barras fijas de abajo suman este alto para que no tape el botón.
+ * El layout pone data-host-badge solo cuando el sitio corre en Netlify.
+ */
+:root {
+  --mb-host-badge: 0px;
+}
+[data-host-badge] {
+  --mb-host-badge: 4.5rem;
+}
+@media (min-width: 48rem) {
+  [data-host-badge] {
+    --mb-host-badge: 0px;
+  }
+}
+
+/* Padding inferior de barras y hojas fijas: zona segura del iPhone + lugar para la burbuja. */
+@utility pb-bottom-safe {
+  padding-bottom: calc(
+    max(1rem, env(safe-area-inset-bottom)) + var(--mb-host-badge)
+  );
+}
+
 /* Base: tipografía, foco y movimiento. Nada de colores sueltos: todo sale de tokens.css. */
 @layer base {
   html {

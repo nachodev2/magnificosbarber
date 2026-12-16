@@ -22,7 +22,7 @@ export function StartPrompt({
   onSnooze: (item: AgendaItem) => void;
 }) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:pl-60">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-bottom-safe lg:pl-60">
       <AnimatePresence mode="wait">
         {item ? (
           <motion.section

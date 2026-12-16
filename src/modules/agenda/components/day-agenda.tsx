@@ -103,7 +103,7 @@ export function DayAgenda({
         variants={stagger()}
         initial="hidden"
         animate="show"
-        className={cn("flex flex-col gap-3 transition-[padding] duration-[var(--mb-duration-base)]", promptItem && "pb-44 sm:pb-32")}
+        className={cn("flex flex-col gap-3 transition-[padding] duration-[var(--mb-duration-base)]", promptItem && "pb-[calc(11rem+var(--mb-host-badge))] sm:pb-32")}
       >
         <AnimatePresence initial={false}>
           {items.map((item) => (
