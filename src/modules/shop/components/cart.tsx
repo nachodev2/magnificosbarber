@@ -45,14 +45,14 @@ function CartBar({ onOpen, hidden }: { onOpen: () => void; hidden: boolean }) {
   return (
     <>
       {/* Reserva el alto de la barra para que no tape el último producto. */}
-      {count > 0 ? <div aria-hidden="true" className="h-24" /> : null}
+      {count > 0 ? <div aria-hidden="true" className="h-[calc(6rem+var(--mb-host-badge))]" /> : null}
       <AnimatePresence>
         {show ? (
           <motion.div
             initial={{ y: "120%" }}
             animate={{ y: 0, transition: transition.sheet }}
             exit={{ y: "120%", transition: transition.exit }}
-            className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+            className="fixed inset-x-0 bottom-0 z-30 px-4 pb-bottom-safe"
           >
             <button
               type="button"
