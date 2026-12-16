@@ -1,0 +1,46 @@
+import "server-only";
+import { inArray } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { settings } from "@/lib/db/schema";
+
+/**
+ * Configuración que maneja el admin. Cada clave tiene tipo y default acá:
+ * si la fila no existe en la base, se usa el default. Para agregar una clave,
+ * sumala a `settingsSchema` (no hace falta migración).
+ */
+export const settingsSchema = z.object({
+  /** Minutos que se guarda un horario mientras se paga la seña. */
+  booking_hold_minutes: z.number().int().min(3).max(60).default(10),
+  /** Cada cuántos minutos se ofrecen horarios (ej. 15 → 10:00, 10:15…). */
+  booking_slot_step_minutes: z.number().int().min(5).max(60).default(15),
+  /** Anticipación mínima para reservar. */
+  booking_min_notice_minutes: z.number().int().min(0).default(60),
+  /** Hasta cuántos días para adelante se puede reservar. */
+  booking_window_days: z.number().int().min(1).max(120).default(30),
+  /** Minutos que se guarda el stock mientras se paga un pedido. */
+  shop_hold_minutes: z.number().int().min(3).max(60).default(15),
+  /** WhatsApp del negocio para "Coordino con el barbero" (E.164 sin +, ej. 5493815551234). */
+  whatsapp_phone: z.string().default(""),
+  /** Dirección que se muestra en la confirmación. */
+  business_address: z.string().default(""),
+});
+
+export type Settings = z.infer<typeof settingsSchema>;
+export type SettingKey = keyof Settings;
+
+const keys = Object.keys(settingsSchema.shape) as SettingKey[];
+
+export async function getSettings(): Promise<Settings> {
+  const rows = await db.select().from(settings).where(inArray(settings.key, keys));
+  const raw = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  return settingsSchema.parse(raw);
+}
+
+export async function setSetting<K extends SettingKey>(key: K, value: Settings[K]) {
+  const parsed = settingsSchema.shape[key].parse(value);
+  await db
+    .insert(settings)
+    .values({ key, value: parsed })
+    .onConflictDoUpdate({ target: settings.key, set: { value: parsed } });
+}

@@ -1,0 +1,116 @@
+@import "tailwindcss";
+@import "../styles/tokens.css";
+@import "../styles/theme.css";
+
+/* Base: tipografía, foco y movimiento. Nada de colores sueltos: todo sale de tokens.css. */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background: var(--mb-surface);
+    color: var(--mb-ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 24px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  ::selection {
+    background: var(--mb-primary);
+    color: var(--mb-on-primary);
+  }
+
+  /* Anillo de foco del design system: 2px sólido a 2px de distancia, solo con teclado. */
+  :focus-visible {
+    outline: 2px solid var(--mb-focus);
+    outline-offset: 2px;
+  }
+
+  /* Los números de horarios, precios y timers no bailan. */
+  time,
+  [data-numeric] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Sheet (src/components/ui/sheet.tsx): bottom sheet en móvil, modal desde sm. */
+@layer components {
+  .mb-sheet {
+    margin: auto auto 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: 90dvh;
+    border: 1px solid var(--mb-line);
+    border-bottom: 0;
+    border-radius: 8px 8px 0 0;
+    background: var(--mb-surface-raised);
+    color: var(--mb-ink);
+    box-shadow: var(--mb-shadow-raise);
+    transform: translateY(0);
+    opacity: 1;
+    transition:
+      transform var(--mb-duration-slow) var(--mb-ease-drawer),
+      opacity var(--mb-duration-fast) var(--mb-ease-out),
+      overlay var(--mb-duration-slow) allow-discrete,
+      display var(--mb-duration-slow) allow-discrete;
+  }
+  .mb-sheet:not([open]) {
+    transform: translateY(100%);
+  }
+  @starting-style {
+    .mb-sheet[open] {
+      transform: translateY(100%);
+    }
+  }
+  .mb-sheet::backdrop {
+    background: var(--mb-backdrop);
+    opacity: 1;
+    transition:
+      opacity var(--mb-duration-base) var(--mb-ease-out),
+      overlay var(--mb-duration-base) allow-discrete,
+      display var(--mb-duration-base) allow-discrete;
+  }
+  .mb-sheet:not([open])::backdrop {
+    opacity: 0;
+  }
+  @starting-style {
+    .mb-sheet[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
+  @media (min-width: 40rem) {
+    .mb-sheet {
+      margin: auto;
+      max-width: 28rem;
+      border-bottom: 1px solid var(--mb-line);
+      border-radius: 8px;
+    }
+    .mb-sheet:not([open]) {
+      transform: scale(0.96);
+      opacity: 0;
+    }
+    @starting-style {
+      .mb-sheet[open] {
+        transform: scale(0.96);
+        opacity: 0;
+      }
+    }
+  }
+}
