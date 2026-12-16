@@ -4,7 +4,7 @@ import { io } from "next/cache";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Button } from "@/components/ui/button";
-import { getLoyaltyCard, getLoyaltyCardPath, STAMPS_FOR_FREE } from "@/modules/loyalty";
+import { getLoyaltyCard, getLoyaltyCardPath, getLoyaltyProgram, programSummary, type LoyaltyProgram } from "@/modules/loyalty";
 import { CopyLinkButton } from "@/modules/loyalty/components/copy-link-button";
 import { LoyaltyCardSkeleton, LoyaltyCardView } from "@/modules/loyalty/components/loyalty-card-view";
 import { getCustomerSession } from "@/modules/otp";
@@ -13,7 +13,7 @@ import { salirDeLaTarjeta } from "./actions";
 
 export const metadata: Metadata = {
   title: "Mi tarjeta",
-  description: `Tus cortes en Magníficos Barber: cada ${STAMPS_FOR_FREE}, el 8º es gratis.`,
+  description: "Tus cortes en Magníficos Barber: juntá cortes y ganá tu beneficio.",
 };
 
 export default function TarjetaPage() {
@@ -35,11 +35,11 @@ export default function TarjetaPage() {
 
 async function TarjetaContent() {
   const session = await getCustomerSession();
-  if (!session) return <Acceso />;
+  if (!session) return <Acceso program={await getLoyaltyProgram()} />;
 
   await io(); // la tarjeta usa la hora actual (próximo turno, aviso de ausencia)
   const card = await getLoyaltyCard(session.customerId);
-  if (!card) return <Acceso />;
+  if (!card) return <Acceso program={await getLoyaltyProgram()} />;
 
   return (
     <>
@@ -70,7 +70,7 @@ async function TarjetaContent() {
   );
 }
 
-function Acceso() {
+function Acceso({ program }: { program: LoyaltyProgram }) {
   return (
     <div className="flex flex-col gap-8 pt-6">
       <div className="flex flex-col gap-3">
@@ -81,7 +81,7 @@ function Acceso() {
           en el celu
         </h1>
         <p className="text-body text-ink-muted">
-          Cada {STAMPS_FOR_FREE} cortes, el 8º es gratis. Poné tu celular y te mandamos un código por SMS: sin
+          {programSummary(program)}. Poné tu celular y te mandamos un código por SMS: sin
           contraseña ni cuenta.
         </p>
       </div>

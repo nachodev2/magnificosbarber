@@ -55,6 +55,7 @@ async function TurnoLoader({ params, searchParams }: Pick<PageProps<"/turno/[tok
         startsAt: appointment.startsAt.toISOString(),
         holdExpiresAt: appointment.holdExpiresAt?.toISOString() ?? null,
         isFree: appointment.isFree,
+        discountPercent: appointment.discountPercent,
         priceArs: appointment.priceArs,
         depositArs: appointment.depositArs,
         serviceName: appointment.serviceName,

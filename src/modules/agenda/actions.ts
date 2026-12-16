@@ -118,7 +118,7 @@ export async function markNoShow(id: string): Promise<ActionState> {
     const { lostFree } = await recordNoShow(appt.id, tx);
     if (lostFree) await queueCustomerSms(tx, "corte_gratis_perdido", appt);
     await tx.insert(auditLog).values({ actorId: session.user.id, action: "ausente", entity: "appointment", entityId: appt.id, data: { lostFree } });
-    return success(lostFree ? "Marcado como ausente. Perdió el corte gratis y le avisamos por SMS." : "Marcado como ausente.");
+    return success(lostFree ? "Marcado como ausente. Perdió el beneficio de la tarjeta y le avisamos por SMS." : "Marcado como ausente.");
   });
   revalidateAgenda();
   return result;

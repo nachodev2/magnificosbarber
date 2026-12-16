@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Ajustes" };
 export default function AjustesPage() {
   return (
     <>
-      <PageHeader title="Ajustes" description="Minutos de bloqueo para pagar la seña, anticipación mínima y datos del negocio." />
+      <PageHeader title="Ajustes" description="Reservas, plazo para reprogramar, beneficio de la tarjeta y datos del negocio." />
       <AdminSection>
         <Settings />
       </AdminSection>

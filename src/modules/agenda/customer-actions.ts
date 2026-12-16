@@ -10,7 +10,7 @@ import { auditLog, customers } from "@/lib/db/schema";
 import { arPhoneSchema } from "@/lib/phone";
 import { type ActionState, failure, invalid, success } from "@/modules/catalog/action-state";
 import { idSchema } from "@/modules/catalog/schemas";
-import { LoyaltyAdjustError, setStamps, STAMPS_FOR_FREE } from "@/modules/loyalty";
+import { getLoyaltyProgram, LoyaltyAdjustError, setStamps } from "@/modules/loyalty";
 
 const customerSchema = z.object({
   name: z.string().trim().min(2, "Poné el nombre.").max(80, "Usá hasta 80 caracteres."),
@@ -19,7 +19,7 @@ const customerSchema = z.object({
     .number({ error: "Poné cuántos cortes tiene." })
     .int("Usá un número entero.")
     .min(0, "No puede ser negativo.")
-    .max(STAMPS_FOR_FREE, `Máximo ${STAMPS_FOR_FREE}: con ${STAMPS_FOR_FREE} el próximo es gratis.`),
+    .max(30, "Es demasiado."),
 });
 
 /** Alta manual de un cliente (ej. trae la tarjeta física) con los cortes que ya tiene. */
@@ -32,6 +32,10 @@ export async function createCustomer(_prev: ActionState, formData: FormData): Pr
   });
   if (!parsed.success) return invalid(parsed.error);
   const { name, phone, stamps } = parsed.data;
+  const { cutsRequired } = await getLoyaltyProgram();
+  if (stamps > cutsRequired) {
+    return { ok: false, errors: { stamps: `Máximo ${cutsRequired}: con ${cutsRequired} ya tiene el beneficio.` } };
+  }
 
   const [existing] = await db.select({ id: customers.id }).from(customers).where(eq(customers.phone, phone));
   if (existing) {
@@ -84,7 +88,7 @@ const stampsSchema = z.object({
     .number({ error: "Elegí la cantidad de sellos." })
     .int()
     .min(0, "No puede ser negativo.")
-    .max(STAMPS_FOR_FREE * 2, "Es demasiado."),
+    .max(60, "Es demasiado."),
   note: z
     .string()
     .trim()

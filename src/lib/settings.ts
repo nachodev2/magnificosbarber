@@ -20,6 +20,12 @@ export const settingsSchema = z.object({
   booking_reschedule_notice_minutes: z.number().int().min(0).max(2880).default(120),
   /** Hasta cuántos días para adelante se puede reservar. */
   booking_window_days: z.number().int().min(1).max(120).default(30),
+  /** Tarjeta: cortes que hay que juntar para el beneficio (el siguiente es el beneficio). */
+  loyalty_cuts_required: z.number().int().min(3).max(12).default(7),
+  /** Tarjeta: qué gana el cliente al completarla. */
+  loyalty_reward: z.enum(["corte_gratis", "descuento"]).default("corte_gratis"),
+  /** Tarjeta: % de descuento cuando el beneficio es "descuento". */
+  loyalty_discount_percent: z.number().int().min(5).max(90).default(50),
   /** Minutos que se guarda el stock mientras se paga un pedido. */
   shop_hold_minutes: z.number().int().min(3).max(60).default(15),
   /** Minutos antes del turno en que el panel pregunta "¿Empezó el corte?". */

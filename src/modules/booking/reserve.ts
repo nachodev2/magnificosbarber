@@ -5,12 +5,12 @@ import { db } from "@/lib/db";
 import { appointments } from "@/lib/db/schema";
 import { getSettings } from "@/lib/settings";
 import { canTransition } from "@/modules/appointments/status";
-import { canRedeemFree } from "@/modules/loyalty";
+import { canRedeemFree, getLoyaltyProgram, rewardLabel } from "@/modules/loyalty";
 import type { CustomerSession } from "@/modules/otp";
 import { createPreference } from "@/modules/payments";
 import { getAppointmentDetails } from "./details";
 import { notifyCancelled, notifyConfirmed } from "./notify";
-import { expireStaleHolds, getAvailability, getBookingCatalog, hasActiveFreeAppointment } from "./queries";
+import { expireStaleHolds, getAvailability, getBookingCatalog, hasActiveRewardAppointment } from "./queries";
 import { toLocalDate } from "./time";
 import { canCancel, hasPaidDeposit } from "./rules";
 import { hashToken, manageToken, manageUrl } from "./token";
@@ -37,7 +37,7 @@ function isUniqueError(error: unknown, constraint: string): boolean {
  */
 export async function createBooking(
   customer: CustomerSession,
-  input: { serviceId: string; barberId: string | null; startsAt: Date; free: boolean },
+  input: { serviceId: string; barberId: string | null; startsAt: Date; useReward: boolean },
 ): Promise<BookingResult> {
   if (!customer.name) return { ok: false, error: "Contanos tu nombre para seguir.", code: "needs_name" };
 
@@ -52,18 +52,28 @@ export async function createBooking(
     return { ok: false, error: "Ese horario se acaba de ocupar. Elegí otro.", code: "slot_taken" };
   }
 
-  if (input.free) {
+  // Beneficio de la tarjeta: según Ajustes es el corte gratis (sin seña) o un % de descuento (con seña).
+  const program = await getLoyaltyProgram();
+  if (input.useReward) {
     const allowed =
       service.countsForLoyalty &&
       (await canRedeemFree(customer.customerId)) &&
-      !(await hasActiveFreeAppointment(customer.customerId));
+      !(await hasActiveRewardAppointment(customer.customerId));
     if (!allowed) {
-      return { ok: false, error: "No tenés un corte gratis disponible para este servicio.", code: "free_unavailable" };
+      return {
+        ok: false,
+        error: `No tenés el ${rewardLabel(program)} disponible para este servicio.`,
+        code: "free_unavailable",
+      };
     }
   }
+  const isFree = input.useReward && program.reward === "corte_gratis";
+  const discountPercent = input.useReward && program.reward === "descuento" ? program.discountPercent : 0;
+  const totalArs = Math.round((service.priceArs * (100 - discountPercent)) / 100);
+  const depositArs = isFree ? 0 : Math.min(service.depositArs, totalArs);
 
   const settings = await getSettings();
-  const needsDeposit = !input.free && service.depositArs > 0;
+  const needsDeposit = depositArs > 0;
   const id = randomUUID();
 
   // "Primero disponible": se prueba cada barbero libre en ese horario, en el orden del local.
@@ -93,9 +103,10 @@ export async function createBooking(
           startsAt: slot.startsAt,
           endsAt: slot.endsAt,
           status: needsDeposit ? "pendiente_pago" : "confirmado",
-          isFree: input.free,
+          isFree,
+          discountPercent,
           priceArs: service.priceArs,
-          depositArs: input.free ? 0 : service.depositArs,
+          depositArs,
           holdExpiresAt: needsDeposit ? new Date(Date.now() + settings.booking_hold_minutes * 60_000) : null,
           manageTokenHash: hashToken(manageToken(id)),
         });
@@ -104,8 +115,11 @@ export async function createBooking(
       break;
     } catch (error) {
       if (isOverlapError(error)) continue;
-      if (isUniqueError(error, "appointments_one_active_free_per_customer")) {
-        return { ok: false, error: "Ya tenés un corte gratis reservado.", code: "free_unavailable" };
+      if (
+        isUniqueError(error, "appointments_one_active_free_per_customer") ||
+        isUniqueError(error, "appointments_one_active_discount_per_customer")
+      ) {
+        return { ok: false, error: "Ya tenés un turno reservado con tu beneficio.", code: "free_unavailable" };
       }
       throw error;
     }
@@ -129,7 +143,7 @@ export async function createBooking(
     const pref = await createPreference({
       kind: "sena",
       appointmentId: id,
-      items: [{ id: service.id, title: `Seña · ${service.name}`, quantity: 1, unitPriceArs: service.depositArs }],
+      items: [{ id: service.id, title: `Seña · ${service.name}`, quantity: 1, unitPriceArs: depositArs }],
       expiresAt: row.holdExpiresAt!,
       backUrls: { success: `${back}?pago=ok`, pending: `${back}?pago=ok`, failure: `${back}?pago=error` },
       payer: { name: customer.name },

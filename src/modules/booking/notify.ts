@@ -17,7 +17,8 @@ export async function notifyConfirmed(appointmentId: string) {
 
   const customerBody = [
     `${BRAND}: tu turno de ${a.serviceName} quedó confirmado para ${when} con ${a.barberName}.`,
-    a.isFree ? "Es tu corte gratis: si faltás sin cancelar, lo perdés." : null,
+    a.isFree ? "Es tu corte gratis: si faltás sin avisar, lo perdés." : null,
+    a.discountPercent > 0 ? `Tiene ${a.discountPercent}% de descuento: si faltás sin reprogramar, lo perdés junto con la seña.` : null,
     `Para verlo o reprogramarlo: ${manageUrl(a.id, true)}`,
   ]
     .filter(Boolean)
@@ -37,7 +38,7 @@ export async function notifyConfirmed(appointmentId: string) {
       sendSms({
         kind: "barbero_turno_nuevo",
         to: a.barberPhone,
-        body: `Turno nuevo: ${a.customerName ?? "Cliente"} (${formatArPhone(a.customerPhone)}), ${a.serviceName}, ${when}.${a.isFree ? " Corte gratis." : ""}`,
+        body: `Turno nuevo: ${a.customerName ?? "Cliente"} (${formatArPhone(a.customerPhone)}), ${a.serviceName}, ${when}.${a.isFree ? " Corte gratis." : ""}${a.discountPercent > 0 ? ` ${a.discountPercent}% de descuento.` : ""}`,
         dedupeKey: `barbero_turno_nuevo:${a.id}`,
         appointmentId: a.id,
       }),

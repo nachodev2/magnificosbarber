@@ -4,21 +4,30 @@ import { motion } from "motion/react";
 import { Logo } from "@/components/brand/logo";
 import { cn } from "@/lib/cn";
 import { fadeUp, transition } from "@/lib/motion";
-import type { LoyaltyCardState } from "../rules";
-import { STAMPS_FOR_FREE } from "../rules";
-
-const slots = Array.from({ length: STAMPS_FOR_FREE }, (_, i) => i);
+import { programSummary, rewardLabel, type LoyaltyCardState, type LoyaltyProgram } from "../rules";
 
 /**
- * La tarjeta perforada de siempre, en el celular: 7 agujeros y el 8º gratis.
+ * La tarjeta perforada de siempre, en el celular: un agujero por corte y el último casillero es el
+ * beneficio (corte gratis o descuento, según Ajustes).
  * Los agujeros "perforados" dejan ver el fondo de la página, como la tarjeta de cartón.
  * Al entrar, se perforan de a uno (40 ms entre cada uno) con un spring firme.
  */
-export function PunchCard({ state, firstName }: { state: LoyaltyCardState; firstName: string | null }) {
+export function PunchCard({
+  state,
+  firstName,
+  program,
+}: {
+  state: LoyaltyCardState;
+  firstName: string | null;
+  program: LoyaltyProgram;
+}) {
   const { stamps, freeReady, remaining } = state;
+  const total = program.cutsRequired;
+  const slots = Array.from({ length: total }, (_, i) => i);
+  const reward = rewardLabel(program);
   const summary = freeReady
-    ? `Tarjeta completa: ${STAMPS_FOR_FREE} de ${STAMPS_FOR_FREE} sellos. Tu próximo corte es gratis.`
-    : `${stamps} de ${STAMPS_FOR_FREE} sellos. Te faltan ${remaining} para el corte gratis.`;
+    ? `Tarjeta completa: ${total} de ${total} sellos. Tu próximo corte tiene ${reward}.`
+    : `${stamps} de ${total} sellos. Te faltan ${remaining} para el ${reward}.`;
 
   return (
     <motion.section
@@ -40,7 +49,7 @@ export function PunchCard({ state, firstName }: { state: LoyaltyCardState; first
         {slots.map((i) => (
           <Hole key={i} index={i} punched={i < stamps} />
         ))}
-        <FreeSlot ready={freeReady} delay={0.12 + stamps * 0.04} />
+        <FreeSlot ready={freeReady} delay={0.12 + stamps * 0.04} position={total + 1} program={program} />
       </div>
 
       {/* Línea de corte con muescas, como un ticket */}
@@ -50,10 +59,10 @@ export function PunchCard({ state, firstName }: { state: LoyaltyCardState; first
       </div>
 
       <div className="flex items-end justify-between gap-4 px-5 pt-4 pb-5 sm:px-6 sm:pb-6">
-        <p className="text-caption opacity-75">Cada {STAMPS_FOR_FREE} cortes, el 8º es gratis</p>
+        <p className="text-caption opacity-75">{programSummary(program)}</p>
         <p className="font-display text-[2rem] leading-none font-extrabold" data-numeric aria-hidden="true">
           {stamps}
-          <span className="opacity-50">/{STAMPS_FOR_FREE}</span>
+          <span className="opacity-50">/{total}</span>
         </p>
       </div>
     </motion.section>
@@ -86,7 +95,17 @@ function Hole({ index, punched }: { index: number; punched: boolean }) {
   );
 }
 
-function FreeSlot({ ready, delay }: { ready: boolean; delay: number }) {
+function FreeSlot({
+  ready,
+  delay,
+  position,
+  program,
+}: {
+  ready: boolean;
+  delay: number;
+  position: number;
+  program: LoyaltyProgram;
+}) {
   return (
     <motion.div
       aria-hidden="true"
@@ -99,8 +118,10 @@ function FreeSlot({ ready, delay }: { ready: boolean; delay: number }) {
       )}
     >
       <span className="flex flex-col items-center gap-0.5">
-        <span className="font-display text-xl font-extrabold">8º</span>
-        <span className="text-[0.625rem] font-semibold tracking-[0.12em] uppercase">Gratis</span>
+        <span className="font-display text-xl font-extrabold">{position}º</span>
+        <span className="text-[0.625rem] font-semibold tracking-[0.12em] uppercase">
+          {program.reward === "corte_gratis" ? "Gratis" : `−${program.discountPercent}%`}
+        </span>
       </span>
     </motion.div>
   );

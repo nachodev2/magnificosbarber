@@ -6,8 +6,8 @@ import { Logo } from "@/components/brand/logo";
 import { Skeleton } from "@/components/ui";
 import { getSettings } from "@/lib/settings";
 import { BookingFlow } from "@/modules/booking/components/booking-flow";
-import { getBookingCatalog, hasActiveFreeAppointment } from "@/modules/booking/queries";
-import { canRedeemFree } from "@/modules/loyalty";
+import { getBookingCatalog, hasActiveRewardAppointment } from "@/modules/booking/queries";
+import { canRedeemFree, getLoyaltyProgram } from "@/modules/loyalty";
 import { getCustomerSession } from "@/modules/otp";
 
 export const metadata: Metadata = {
@@ -35,8 +35,9 @@ export default function ReservarPage() {
 async function BookingLoader() {
   await io(); // lee la base y la hora actual: queda fuera del shell estático
   const [catalog, customer, settings] = await Promise.all([getBookingCatalog(), getCustomerSession(), getSettings()]);
+  const program = await getLoyaltyProgram();
   const freeEligible = customer
-    ? (await canRedeemFree(customer.customerId)) && !(await hasActiveFreeAppointment(customer.customerId))
+    ? (await canRedeemFree(customer.customerId)) && !(await hasActiveRewardAppointment(customer.customerId))
     : false;
   return (
     <BookingFlow
@@ -44,6 +45,8 @@ async function BookingLoader() {
       barbers={catalog.barbers}
       initialCustomer={customer}
       freeEligible={freeEligible}
+      program={program}
+      rescheduleNoticeMinutes={settings.booking_reschedule_notice_minutes}
       windowDays={Math.min(settings.booking_window_days, 31)}
     />
   );

@@ -18,7 +18,7 @@ export async function queueCustomerSms(
   const when = `${formatDay(appointment.startsAt).replace(",", "")} a las ${formatTime(appointment.startsAt)}`;
   const body =
     kind === "corte_gratis_perdido"
-      ? `Magníficos Barber: ${name ? `${name}, n` : "N"}o llegaste a tu corte gratis del ${when}, así que se perdió. Cualquier cosa, escribinos.`
+      ? `Magníficos Barber: ${name ? `${name}, n` : "N"}o llegaste a tu turno del ${when} y perdiste el beneficio de la tarjeta: volvés a juntar cortes desde cero.`
       : `Magníficos Barber: ${name ? `${name}, t` : "T"}u turno del ${when} se canceló. Escribinos para reprogramarlo.`;
   await tx
     .insert(notifications)

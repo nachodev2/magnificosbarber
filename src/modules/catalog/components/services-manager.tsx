@@ -149,8 +149,8 @@ function ServiceForm({ service, onDone }: { service: ServiceRow | null; onDone: 
           name="countsForLoyalty"
           checked={countsForLoyalty}
           onCheckedChange={setCounts}
-          label="Suma para el corte gratis"
-          description="Cada 7 cortes que suman, el 8º es gratis."
+          label="Suma para la tarjeta"
+          description="Suma un sello en la tarjeta de fidelidad (el beneficio se configura en Ajustes)."
           className="py-2"
         />
         <Switch name="active" checked={active} onCheckedChange={setActive} label="Activo" description="Si lo pausás, no se puede reservar." className="py-2" />

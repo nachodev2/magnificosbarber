@@ -6,8 +6,10 @@ import {
   integer,
   pgEnum,
   pgTable,
+  smallint,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { barbers, services } from "./catalog";
@@ -56,6 +58,11 @@ export const appointments = pgTable(
     status: appointmentStatus("status").notNull().default("pendiente_pago"),
     /** Canje del corte gratis: no pide seña y nace confirmado. */
     isFree: boolean("is_free").notNull().default(false),
+    /**
+     * Canje del beneficio en modo "descuento" (el admin elige corte gratis o % de descuento).
+     * Se copia el % al reservar: si el admin lo cambia después, este turno no cambia. Sí pide seña.
+     */
+    discountPercent: smallint("discount_percent").notNull().default(0),
     /** Copia del precio y la seña al momento de reservar (el admin puede cambiarlos después). */
     priceArs: integer("price_ars").notNull(),
     depositArs: integer("deposit_ars").notNull(),
@@ -83,6 +90,12 @@ export const appointments = pgTable(
       "appointments_free_no_deposit",
       sql`NOT ${t.isFree} OR (${t.depositArs} = 0 AND ${t.status} <> 'pendiente_pago')`,
     ),
+    check("appointments_discount_range", sql`${t.discountPercent} BETWEEN 0 AND 100`),
+    check("appointments_single_reward", sql`NOT (${t.isFree} AND ${t.discountPercent} > 0)`),
+    /** Un solo descuento activo por cliente (como el corte gratis, ver migración 0001). */
+    uniqueIndex("appointments_one_active_discount_per_customer")
+      .on(t.customerId)
+      .where(sql`${t.discountPercent} > 0 AND ${t.status} IN ('pendiente_pago', 'confirmado', 'en_curso')`),
     check(
       "appointments_timer_order",
       sql`${t.finishedAt} IS NULL OR (${t.startedAt} IS NOT NULL AND ${t.startedAt} <= ${t.finishedAt})`,

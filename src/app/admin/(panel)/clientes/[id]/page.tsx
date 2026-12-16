@@ -10,7 +10,7 @@ import { APPOINTMENT_STATUS_UI } from "@/modules/appointments/status";
 import { CustomerActions } from "@/modules/agenda/components/customer-detail";
 import { StampRow } from "@/modules/agenda/components/stamp-row";
 import { getCustomer, listCustomerAppointments } from "@/modules/agenda/customers";
-import { cardStateFromBalance, getLoyaltyBalance, getLoyaltyHistory, STAMPS_FOR_FREE } from "@/modules/loyalty";
+import { cardStateFromBalance, getLoyaltyBalance, getLoyaltyHistory, getLoyaltyProgram, rewardLabel } from "@/modules/loyalty";
 import type { LoyaltyEntryKind } from "@/modules/loyalty";
 
 export const metadata: Metadata = { title: "Cliente" };
@@ -51,7 +51,9 @@ async function Cliente({ params }: { params: PageProps<"/admin/clientes/[id]">["
     getLoyaltyHistory(id, { limit: 30 }),
     listCustomerAppointments(id),
   ]);
-  const card = cardStateFromBalance(balance);
+  const program = await getLoyaltyProgram();
+  const STAMPS_FOR_FREE = program.cutsRequired;
+  const card = cardStateFromBalance(balance, STAMPS_FOR_FREE);
 
   return (
     <div className="flex flex-col gap-8">
@@ -70,7 +72,7 @@ async function Cliente({ params }: { params: PageProps<"/admin/clientes/[id]">["
           </h2>
           <p className="text-title text-ink">
             {card.freeReady
-              ? "Tiene el corte gratis"
+              ? `Tiene el beneficio: ${rewardLabel(program)}`
               : `${card.stamps} de ${STAMPS_FOR_FREE}: le ${card.remaining === 1 ? "falta 1 corte" : `faltan ${card.remaining} cortes`}`}
             {card.extra ? ` (+${card.extra} para la próxima)` : ""}
           </p>
