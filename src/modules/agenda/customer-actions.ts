@@ -12,9 +12,17 @@ import { type ActionState, failure, invalid, success } from "@/modules/catalog/a
 import { idSchema } from "@/modules/catalog/schemas";
 import { getLoyaltyProgram, LoyaltyAdjustError, setStamps } from "@/modules/loyalty";
 
+const optionalEmail = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .transform((v) => v || null)
+  .pipe(z.union([z.null(), z.email("Revisá el mail.")]));
+
 const customerSchema = z.object({
   name: z.string().trim().min(2, "Poné el nombre.").max(80, "Usá hasta 80 caracteres."),
   phone: arPhoneSchema,
+  email: optionalEmail,
   stamps: z.coerce
     .number({ error: "Poné cuántos cortes tiene." })
     .int("Usá un número entero.")
@@ -28,10 +36,11 @@ export async function createCustomer(_prev: ActionState, formData: FormData): Pr
   const parsed = customerSchema.safeParse({
     name: formData.get("name"),
     phone: formData.get("phone"),
+    email: formData.get("email") ?? "",
     stamps: formData.get("stamps") || 0,
   });
   if (!parsed.success) return invalid(parsed.error);
-  const { name, phone, stamps } = parsed.data;
+  const { name, phone, email, stamps } = parsed.data;
   const { cutsRequired } = await getLoyaltyProgram();
   if (stamps > cutsRequired) {
     return { ok: false, errors: { stamps: `Máximo ${cutsRequired}: con ${cutsRequired} ya tiene el beneficio.` } };
@@ -43,7 +52,7 @@ export async function createCustomer(_prev: ActionState, formData: FormData): Pr
   }
 
   const id = await db.transaction(async (tx) => {
-    const [created] = await tx.insert(customers).values({ name, phone }).onConflictDoNothing().returning({ id: customers.id });
+    const [created] = await tx.insert(customers).values({ name, phone, email }).onConflictDoNothing().returning({ id: customers.id });
     if (!created) return null;
     if (stamps > 0) {
       await setStamps({ customerId: created.id, target: stamps, note: "Cortes de la tarjeta física", authorId: session.user.id }, tx);
@@ -60,6 +69,7 @@ export async function createCustomer(_prev: ActionState, formData: FormData): Pr
 const editSchema = z.object({
   customerId: idSchema,
   name: z.string().trim().min(2, "Poné el nombre.").max(80, "Usá hasta 80 caracteres."),
+  email: optionalEmail,
   notes: z
     .string()
     .trim()
@@ -72,6 +82,7 @@ export async function updateCustomer(_prev: ActionState, formData: FormData): Pr
   const parsed = editSchema.safeParse({
     customerId: formData.get("customerId"),
     name: formData.get("name"),
+    email: formData.get("email") ?? "",
     notes: formData.get("notes") ?? "",
   });
   if (!parsed.success) return invalid(parsed.error);

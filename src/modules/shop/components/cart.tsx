@@ -152,7 +152,7 @@ function CartContents({ onClose }: { onClose: () => void }) {
     return (
       <motion.div variants={fadeUp} initial="hidden" animate="show" className="flex flex-col gap-4">
         <p className="text-body text-ink-muted">
-          Para comprar necesitamos tu celular. Te mandamos un código por SMS, sin crear cuenta.
+          Para comprar necesitamos tu celular. Te mandamos un código por mail, sin crear cuenta.
         </p>
         <PhoneVerification
           onVerified={() => {

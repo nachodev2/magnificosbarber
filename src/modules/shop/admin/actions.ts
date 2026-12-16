@@ -1,13 +1,12 @@
 "use server";
 
-import { put, del } from "@vercel/blob";
 import { and, asc, eq, lte, max, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { env } from "@/lib/env";
+import { deletePublicFiles, putPublicFile, storageAvailable } from "@/lib/storage";
 import { orderItems, orders, productCategories, productImages, products } from "@/lib/db/schema";
 import { releaseOrderStock, restockOrder } from "../stock";
 
@@ -229,13 +228,9 @@ export async function deleteProduct(id: string): Promise<{ ok: boolean; message:
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_IMAGES = 6;
 
-async function deleteBlobs(urls: string[]) {
-  if (!env.BLOB_READ_WRITE_TOKEN) return;
-  const ours = urls.filter((u) => u.includes(".blob.vercel-storage.com"));
-  if (ours.length) await del(ours).catch((e) => console.error("[shop] No se pudo borrar la foto", e));
-}
+const deleteBlobs = deletePublicFiles;
 
-/** Recibe la foto ya achicada en el navegador (JPEG/WebP, ~1600 px) y la sube a Vercel Blob. */
+/** Recibe la foto ya achicada en el navegador (JPEG/WebP, ~1600 px) y la guarda (Netlify Blobs; en local, .uploads/). */
 export async function uploadProductImage(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin();
   const productId = idSchema.safeParse(formData.get("productId"));
@@ -244,9 +239,7 @@ export async function uploadProductImage(_prev: FormState, formData: FormData): 
   if (!(file instanceof File) || file.size === 0) return { message: "Elegí una foto" };
   if (!file.type.startsWith("image/")) return { message: "El archivo no es una imagen" };
   if (file.size > MAX_IMAGE_BYTES) return { message: "La foto pesa demasiado (máximo 4 MB)" };
-  if (!env.BLOB_READ_WRITE_TOKEN) {
-    return { message: "Falta configurar el almacenamiento de fotos (BLOB_READ_WRITE_TOKEN)." };
-  }
+  if (!storageAvailable()) return { message: "No hay dónde guardar las fotos (se espera Netlify Blobs)." };
 
   const [count] = await db
     .select({ n: sql<number>`count(*)`.mapWith(Number), last: max(productImages.sortOrder) })
@@ -258,14 +251,10 @@ export async function uploadProductImage(_prev: FormState, formData: FormData): 
   if (!product) return { message: "El producto ya no existe" };
 
   const ext = file.type === "image/webp" ? "webp" : file.type === "image/png" ? "png" : "jpg";
-  const blob = await put(`productos/${product.slug}.${ext}`, file, {
-    access: "public",
-    addRandomSuffix: true,
-    contentType: file.type,
-  });
+  const url = await putPublicFile(`productos/${product.slug}.${ext}`, file);
   await db.insert(productImages).values({
     productId: productId.data,
-    url: blob.url,
+    url,
     alt: product.name,
     sortOrder: (count?.last ?? -1) + 1,
   });

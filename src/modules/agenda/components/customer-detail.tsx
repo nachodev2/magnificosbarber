@@ -19,7 +19,7 @@ export function CustomerActions({
   balance,
   maxStamps,
 }: {
-  customer: { id: string; name: string | null; notes: string | null };
+  customer: { id: string; name: string | null; email: string | null; notes: string | null };
   balance: number;
   maxStamps: number;
 }) {
@@ -107,7 +107,7 @@ function StampsForm({ customerId, balance, max, onDone }: { customerId: string; 
   );
 }
 
-function DataForm({ customer, onDone }: { customer: { id: string; name: string | null; notes: string | null }; onDone: (m?: string) => void }) {
+function DataForm({ customer, onDone }: { customer: { id: string; name: string | null; email: string | null; notes: string | null }; onDone: (m?: string) => void }) {
   const [state, formAction, pending] = useActionState(updateCustomer, initialActionState);
   useOnSuccess(state, (r) => onDone(r.message));
   const e = state.errors ?? {};
@@ -116,6 +116,9 @@ function DataForm({ customer, onDone }: { customer: { id: string; name: string |
       <input type="hidden" name="customerId" value={customer.id} />
       <Field label="Nombre y apellido" error={e.name}>
         <Input name="name" defaultValue={customer.name ?? ""} required maxLength={80} />
+      </Field>
+      <Field label="Mail" optional error={e.email} hint="Adonde le llegan el código y los avisos.">
+        <Input name="email" type="email" inputMode="email" autoCapitalize="none" spellCheck={false} defaultValue={customer.email ?? ""} />
       </Field>
       <Field label="Notas" optional error={e.notes} hint="Solo las ves vos. Ej. cómo le gusta el corte.">
         <Textarea name="notes" defaultValue={customer.notes ?? ""} maxLength={500} />

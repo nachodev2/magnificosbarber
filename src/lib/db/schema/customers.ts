@@ -6,17 +6,18 @@ import { createdAt, updatedAt } from "./_shared";
 export const customers = pgTable("customers", {
   id: uuid("id").primaryKey().defaultRandom(),
   phone: text("phone").notNull().unique(),
-  /** Se pide solo la primera vez. */
+  /** Nombre y apellido. Se piden la primera vez, antes del código. */
   name: text("name"),
+  /** Adonde llegan el código de verificación y los avisos (minúsculas). */
+  email: text("email"),
   notes: text("notes"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
 
 /**
- * Códigos de verificación. Con Twilio Verify el código lo genera y valida Twilio,
- * y acá queda solo el registro (code_hash NULL) para el rate limit por teléfono e IP.
- * Plan B sin Verify: el código se genera acá y se guarda hasheado.
+ * Códigos de verificación por mail. El código se genera acá y se guarda hasheado.
+ * Las filas también sirven para el rate limit por teléfono e IP.
  */
 export const otpCodes = pgTable(
   "otp_codes",
@@ -24,6 +25,9 @@ export const otpCodes = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     phone: text("phone").notNull(),
     codeHash: text("code_hash"),
+    /** Adónde se mandó el código. Si es la primera vez, también el nombre: se guardan en el cliente recién al validar. */
+    email: text("email"),
+    name: text("name"),
     ip: text("ip"),
     attempts: integer("attempts").notNull().default(0),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),

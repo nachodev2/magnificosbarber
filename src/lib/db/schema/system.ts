@@ -30,8 +30,8 @@ export const notificationKind = pgEnum("notification_kind", [
 export const notificationStatus = pgEnum("notification_status", ["pendiente", "enviado", "fallido"]);
 
 /**
- * Cola y registro de SMS. `dedupe_key` único evita mandar dos veces el mismo aviso
- * (cada SMS cuesta), ej. "recordatorio_24h:<appointment_id>:<starts_at>".
+ * Cola y registro de avisos por mail. `dedupe_key` único evita mandar dos veces el mismo aviso
+ * ej. "recordatorio_24h:<appointment_id>:<starts_at>".
  * `pendiente` = por enviar (o reintentando): el cron toma los que tienen `next_attempt_at`
  * vencido. `fallido` = se rindió (error permanente o sin más reintentos).
  */
@@ -40,7 +40,9 @@ export const notifications = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     kind: notificationKind("kind").notNull(),
-    toPhone: text("to_phone").notNull(),
+    /** Mail del destinatario. */
+    toAddress: text("to_address").notNull(),
+    subject: text("subject").notNull().default(""),
     body: text("body").notNull(),
     status: notificationStatus("status").notNull().default("pendiente"),
     dedupeKey: text("dedupe_key").notNull().unique(),

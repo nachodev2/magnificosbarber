@@ -48,14 +48,14 @@ export function TermsSheet({
     kind === "corte_gratis"
       ? [
           "Tu corte gratis no lleva seña, pero el barbero te guarda ese horario solo a vos.",
-          `Si no podés venir, reprogramalo ${until} desde el link que te mandamos por SMS.`,
+          `Si no podés venir, reprogramalo ${until} desde el link que te mandamos por mail.`,
           `Si faltás sin reprogramar, perdés el corte gratis: el turno se da de baja y volvés a juntar los ${cutsRequired} cortes desde cero.`,
           "Magníficos Barber no se hace responsable por turnos perdidos.",
         ]
       : [
           `La seña de ${formatArs(depositArs)} asegura tu horario: el barbero te reserva ese tiempo solo a vos. Se descuenta del total.`,
           "Los turnos con seña no se cancelan ni se devuelven: solo se reprograman.",
-          `Si no podés venir, reprogramalo ${until} desde el link que te mandamos por SMS.`,
+          `Si no podés venir, reprogramalo ${until} desde el link que te mandamos por mail.`,
           kind === "descuento"
             ? `Si faltás sin reprogramar, perdés la seña sin excepciones y también tu ${discountPercent}% de descuento: volvés a juntar los ${cutsRequired} cortes desde cero.`
             : "Si faltás sin reprogramar a tiempo, perdés la seña sin excepciones.",

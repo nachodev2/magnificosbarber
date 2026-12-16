@@ -36,6 +36,20 @@
       "when": 1797425428934,
       "tag": "0004_beneficio-descuento",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797426190444,
+      "tag": "0005_avisos-por-mail",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797426191575,
+      "tag": "0006_avisos-por-mail-sin-telefono",
+      "breakpoints": true
     }
   ]
 }

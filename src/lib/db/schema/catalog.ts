@@ -25,6 +25,8 @@ export const barbers = pgTable("barbers", {
   name: text("name").notNull(),
   /** Celular en E.164 para avisos al barbero (turno nuevo, cancelación, pedido). */
   phone: text("phone"),
+  /** Adonde le llegan los avisos de turnos y pedidos. */
+  email: text("email"),
   photoUrl: text("photo_url"),
   active: boolean("active").notNull().default(true),
   sortOrder: integer("sort_order").notNull().default(0),

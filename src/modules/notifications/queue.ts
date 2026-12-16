@@ -2,15 +2,17 @@ import "server-only";
 import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 import { db, type Tx } from "@/lib/db";
 import { appointments, notifications, type notificationKind } from "@/lib/db/schema";
-import { deliverSms, SmsDeliveryError } from "./provider";
+import { deliverMail, MailDeliveryError } from "./provider";
 
 export type NotificationKind = (typeof notificationKind.enumValues)[number];
 
-export type SmsInput = {
+export type MailInput = {
   kind: NotificationKind;
+  /** Mail del destinatario. */
   to: string;
+  subject: string;
   body: string;
-  /** Único por aviso: si ya existe, no se encola de nuevo (cada SMS cuesta). */
+  /** Único por aviso: si ya existe, no se encola de nuevo. */
   dedupeKey: string;
   appointmentId?: string;
   orderId?: string;
@@ -29,16 +31,18 @@ const minutesFromNow = (m: number) => new Date(Date.now() + m * 60_000);
 const REMINDER_KINDS: NotificationKind[] = ["recordatorio_24h", "recordatorio_2h"];
 
 /**
- * Deja un SMS en la cola (estado `pendiente`). Se puede llamar dentro de una transacción:
- * si la transacción se revierte, el SMS no queda. Lo manda el cron (`processSmsQueue`) o
- * quien llame a `processSmsQueue` después del commit. Devuelve el id, o null si era duplicado.
+ * Deja un mail en la cola (estado `pendiente`). Se puede llamar dentro de una transacción:
+ * si la transacción se revierte, el mail no queda. Lo manda el cron (`processMailQueue`) o
+ * quien llame a `processMailQueue` después del commit. Devuelve el id, o null si era duplicado.
  */
-export async function enqueueSms(input: SmsInput, executor: Tx | typeof db = db): Promise<string | null> {
+export async function enqueueMail(input: MailInput, executor: Tx | typeof db = db): Promise<string | null> {
+  if (!input.to) return null;
   const [row] = await executor
     .insert(notifications)
     .values({
       kind: input.kind,
-      toPhone: input.to,
+      toAddress: input.to,
+      subject: input.subject,
       body: input.body,
       dedupeKey: input.dedupeKey,
       appointmentId: input.appointmentId,
@@ -52,14 +56,17 @@ export async function enqueueSms(input: SmsInput, executor: Tx | typeof db = db)
 /**
  * Encola y manda en el momento. Nunca tira error: un aviso que falla no puede romper una
  * reserva ni un webhook. Si falla, queda en la cola y el cron lo reintenta.
+ * Si `to` está vacío (cliente sin mail cargado), no hace nada.
  */
-export async function sendSms(input: SmsInput): Promise<{ sent: boolean; skipped?: "duplicado" }> {
+export async function sendMail(input: MailInput): Promise<{ sent: boolean; skipped?: "duplicado" | "sin_mail" }> {
+  if (!input.to) return { sent: false, skipped: "sin_mail" };
   try {
     const [row] = await db
       .insert(notifications)
       .values({
         kind: input.kind,
-        toPhone: input.to,
+        toAddress: input.to,
+        subject: input.subject,
         body: input.body,
         dedupeKey: input.dedupeKey,
         appointmentId: input.appointmentId,
@@ -70,19 +77,19 @@ export async function sendSms(input: SmsInput): Promise<{ sent: boolean; skipped
       .onConflictDoNothing({ target: notifications.dedupeKey })
       .returning({ id: notifications.id, attempts: notifications.attempts });
     if (!row) return { sent: false, skipped: "duplicado" };
-    const sent = await attempt({ id: row.id, attempts: row.attempts, toPhone: input.to, body: input.body });
+    const sent = await attempt({ id: row.id, attempts: row.attempts, toAddress: input.to, subject: input.subject, body: input.body });
     return { sent };
   } catch (error) {
-    console.error(`[sms] no se pudo registrar ${input.dedupeKey}`, error);
+    console.error(`[mail] no se pudo registrar ${input.dedupeKey}`, error);
     return { sent: false };
   }
 }
 
 /** Un intento de envío de una fila ya tomada. Actualiza el estado según el resultado. */
-async function attempt(row: { id: string; attempts: number; toPhone: string; body: string }): Promise<boolean> {
+async function attempt(row: { id: string; attempts: number; toAddress: string; subject: string; body: string }): Promise<boolean> {
   const attempts = row.attempts + 1;
   try {
-    const { providerId } = await deliverSms(row.toPhone, row.body);
+    const { providerId } = await deliverMail({ to: row.toAddress, subject: row.subject, text: row.body });
     await db
       .update(notifications)
       .set({ status: "enviado", providerId, sentAt: new Date(), attempts, error: null })
@@ -90,9 +97,9 @@ async function attempt(row: { id: string; attempts: number; toPhone: string; bod
     return true;
   } catch (error) {
     const message = (error instanceof Error ? error.message : String(error)).slice(0, 500);
-    const permanent = error instanceof SmsDeliveryError && error.permanent;
+    const permanent = error instanceof MailDeliveryError && error.permanent;
     const giveUp = permanent || attempts >= MAX_ATTEMPTS;
-    console.error(`[sms] falló (intento ${attempts}${giveUp ? ", no se reintenta" : ""}): ${message}`);
+    console.error(`[mail] falló (intento ${attempts}${giveUp ? ", no se reintenta" : ""}): ${message}`);
     await db
       .update(notifications)
       .set({
@@ -107,10 +114,11 @@ async function attempt(row: { id: string; attempts: number; toPhone: string; bod
 }
 
 /**
- * Worker de la cola: toma hasta `limit` SMS pendientes cuyo turno de envío llegó y los manda.
+ * Worker de la cola: toma hasta `limit` mails pendientes cuyo turno de envío llegó y los manda.
  * Seguro con corridas en paralelo (FOR UPDATE SKIP LOCKED + lease). Lo llama el cron.
  */
-export async function processSmsQueue({ limit = 50 } = {}) {
+export async function processMailQueue({ limit = 30, budgetMs = 8_000 } = {}) {
+  const startedAt = Date.now();
   const due = db
     .select({ id: notifications.id })
     .from(notifications)
@@ -127,14 +135,23 @@ export async function processSmsQueue({ limit = 50 } = {}) {
       id: notifications.id,
       kind: notifications.kind,
       attempts: notifications.attempts,
-      toPhone: notifications.toPhone,
+      toAddress: notifications.toAddress,
+      subject: notifications.subject,
       body: notifications.body,
       dedupeKey: notifications.dedupeKey,
       appointmentId: notifications.appointmentId,
     });
 
   const result = { sent: 0, failed: 0, discarded: 0 };
-  for (const row of rows) {
+  for (const [i, row] of rows.entries()) {
+    // Sin pasarse del tiempo de la función: lo que quede, lo toma la próxima corrida.
+    if (Date.now() - startedAt > budgetMs) {
+      await db
+        .update(notifications)
+        .set({ nextAttemptAt: new Date() })
+        .where(inArray(notifications.id, rows.slice(i).map((r) => r.id)));
+      break;
+    }
     if (REMINDER_KINDS.includes(row.kind) && (await isStaleReminder(row))) {
       await db
         .update(notifications)

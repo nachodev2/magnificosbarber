@@ -318,10 +318,9 @@ export function BookingFlow({
           {step === "datos" ? (
             <div className="flex flex-col gap-4">
               <p className="text-body text-ink-muted">
-                No hace falta crear una cuenta: con tu celular te mandamos la confirmación y ves tu tarjeta de cortes.
+                No hace falta crear una cuenta ni contraseña: con tu celular y tu mail te mandamos la confirmación y ves tu tarjeta de cortes.
               </p>
               <PhoneVerification
-                askName
                 onVerified={(c) => {
                   setCustomer(c);
                   router.refresh();
@@ -399,8 +398,8 @@ export function BookingFlow({
                   {isFreeCut
                     ? "Si no venís y no reprogramaste antes, perdés el corte gratis."
                     : depositArs > 0
-                      ? `La seña se descuenta del total (${formatArs(totalArs)}). Los turnos con seña no se cancelan: si no podés venir, lo reprogramás desde el link que te mandamos por SMS.`
-                      : "Podés reprogramarlo o cancelarlo desde el link que te mandamos por SMS."}
+                      ? `La seña se descuenta del total (${formatArs(totalArs)}). Los turnos con seña no se cancelan: si no podés venir, lo reprogramás desde el link que te mandamos por mail.`
+                      : "Podés reprogramarlo o cancelarlo desde el link que te mandamos por mail."}
                 </motion.p>
               </AnimatePresence>
 

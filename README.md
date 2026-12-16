@@ -5,9 +5,11 @@ Todo el contenido va en español rioplatense (voseo).
 
 - **Stack:** Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS v4 · Motion · Lucide
 - **Datos:** Neon (Postgres) + Drizzle ORM · Zod en todos los inputs del servidor
-- **Auth:** Better Auth para el panel · teléfono + código por SMS (Twilio) para clientes, sin cuenta
+- **Auth:** Better Auth para el panel · clientes sin cuenta: teléfono + código por mail
+- **Avisos:** mail (Resend o SMTP/Gmail) en cola con reintentos
 - **Pagos:** Mercado Pago Checkout Pro + webhooks firmados
-- **Deploy:** Vercel (crons para recordatorios y para liberar turnos y stock vencidos)
+- **Deploy:** Netlify (plan Free, permite uso comercial). Fotos en Netlify Blobs y cron con una Scheduled Function.
+  Todo el stack corre gratis; lo único que cobra es Mercado Pago, una comisión por pago.
 
 ## Arrancar en local
 
@@ -43,12 +45,13 @@ Con solo `DATABASE_URL`, `BETTER_AUTH_SECRET` y `SEED_ADMIN_*` el flujo completo
 
 | Falta | Qué pasa en local |
 | --- | --- |
-| Twilio Verify / Messaging | El código de verificación y cada SMS se imprimen en la terminal de `pnpm dev` (`[otp dev]`, `[sms dev]`). |
-| `MP_ACCESS_TOKEN` | "Pagar la seña" y el checkout de la tienda abren un Mercado Pago simulado en `/dev/pago/<id>` con **Aprobar** y **Rechazar**. Pasa por el mismo camino que el webhook real, así que el turno se confirma, el stock se descuenta y salen los SMS. |
+| `RESEND_API_KEY` / `SMTP_URL` | El código de verificación y cada aviso se imprimen en la terminal de `pnpm dev` (`[mail dev]`). |
+| Netlify Blobs | Las fotos de productos se guardan en `.uploads/` y se sirven igual, desde `/fotos/…`. |
+| `MP_ACCESS_TOKEN` | "Pagar la seña" y el checkout de la tienda abren un Mercado Pago simulado en `/dev/pago/<id>` con **Aprobar** y **Rechazar**. Pasa por el mismo camino que el webhook real, así que el turno se confirma, el stock se descuenta y salen los mails. |
 | `MP_WEBHOOK_SECRET` | El webhook acepta notificaciones sin firma. |
-| `CRON_SECRET` | `/api/cron/tareas` queda abierto: `curl localhost:3000/api/cron/tareas` corre los vencidos, los recordatorios y la cola de SMS. |
+| `CRON_SECRET` | `/api/cron/tareas` queda abierto: `curl localhost:3000/api/cron/tareas` corre los vencidos, los recordatorios y la cola de mails. |
 
-Recorrido sugerido: reservá en `/reservar` (el código sale en la terminal), aprobá la seña simulada, mirá el
+Recorrido sugerido: reservá en `/reservar` con un celular nuevo (pide nombre, apellido y mail; el código sale en la terminal), aprobá la seña simulada, mirá el
 turno en el panel, arrancá y finalizá el corte, y revisá la tarjeta en `/tarjeta`. Para ver los
 recordatorios sin esperar, mové el turno a dentro de 20 h en `pnpm db:studio` y llamá al cron.
 
@@ -62,7 +65,8 @@ src/
 │  ├─ admin/(panel)/       panel: agenda, clientes, servicios, horarios, barberos, tienda, estadísticas, ajustes
 │  ├─ api/auth/[...all]/   Better Auth
 │  ├─ api/webhooks/        Mercado Pago (handlers.ts: a qué módulo va cada pago)
-│  ├─ api/cron/tareas/     cron: libera vencidos, encola recordatorios y manda la cola de SMS
+│  ├─ api/cron/tareas/     cron: libera vencidos, encola recordatorios y manda la cola de mails
+│  ├─ fotos/[...key]/      sirve las fotos de productos (Netlify Blobs o .uploads/ en local)
 │  ├─ dev/pago/[id]/       Mercado Pago simulado (solo en desarrollo sin MP_ACCESS_TOKEN)
 │  └─ ui/                  vitrina de componentes (404 en producción)
 ├─ components/
@@ -100,7 +104,7 @@ de sus carpetas** y los archivos compartidos se tocan lo mínimo y con cuidado.
 | **admin-agenda** (agenda + timer) | `modules/agenda/`, `app/admin/(panel)/page.tsx`, `app/admin/(panel)/clientes` | `appointments` |
 | **loyalty** (tarjeta) | `modules/loyalty/`, `app/(public)/tarjeta` | `loyalty_entries` |
 | **shop** (tienda + stock) | `modules/shop/`, `app/(public)/tienda`, `app/admin/(panel)/tienda` | `product_categories`, `products`, `product_images`, `orders`, `order_items` |
-| **notifications** (SMS + crons) | `modules/notifications/`, `app/api/cron/` | `notifications` |
+| **notifications** (mails + crons) | `modules/notifications/`, `app/api/cron/` | `notifications` |
 | **stats** | `modules/stats/`, `app/admin/(panel)/estadisticas` | lectura de todo |
 
 Dependencias entre módulos: `booking` y `loyalty` usan la sesión de `otp`; `booking` y `shop` usan
@@ -151,11 +155,15 @@ números y el snapshot no choquen.
   la misma transacción, llama a `recordFinishedAppointment` de `loyalty`. Cada acción bloquea la fila del turno
   (`SELECT … FOR UPDATE`), así que dos toques seguidos no suman dos veces. La pregunta "¿Empezó el corte?" aparece
   `agenda_start_prompt_minutes` antes del turno (Ajustes). Un usuario `barbero` ve solo sus turnos.
-- **SMS en cola:** todo SMS es una fila de `notifications`. `sendSms` la crea y la manda en el momento;
-  `enqueueSms(input, tx)` solo la encola (dentro de la transacción de la acción) y la manda
-  `processSmsQueue`. Si Twilio falla, queda `pendiente` y se reintenta a 1, 5, 15 y 60 min (5 intentos);
-  un número inválido (400 de Twilio) o el último intento la pasan a `fallido`. El worker toma filas con
-  `FOR UPDATE SKIP LOCKED` y un "lease" de 2 min, así dos crons en paralelo no mandan dos veces.
+- **Mails en cola:** todo aviso es una fila de `notifications`. `sendMail` la crea y la manda en el momento;
+  `enqueueMail(input, tx)` solo la encola (dentro de la transacción de la acción) y la manda
+  `processMailQueue`. Si el proveedor falla, queda `pendiente` y se reintenta a 1, 5, 15 y 60 min (5
+  intentos); una dirección rechazada o el último intento la pasan a `fallido`. El worker toma filas con
+  `FOR UPDATE SKIP LOCKED` y un "lease" de 2 min, así dos crons en paralelo no mandan dos veces. Un cliente o
+  barbero sin mail cargado no recibe avisos (no es un error).
+- **Identificación del cliente:** celular → la primera vez nombre, apellido y mail → código de 6 dígitos al
+  mail. Si el celular ya tiene mail, el código va siempre ahí (escribir otro mail no lo cambia). El mail y el
+  nombre de la primera vez se guardan recién al validar el código. El admin puede corregir el mail en Clientes.
 - **Avisos al cliente:** confirmado, reprogramado y cancelado (`modules/booking/notify.ts`), corte gratis
   perdido y cancelación desde el panel (`modules/agenda/notify.ts`, se encolan en la transacción y se
   mandan apenas responde la acción). Al barbero: turno nuevo, reprogramado por el cliente, cancelado y
@@ -169,7 +177,7 @@ números y el snapshot no choquen.
   `stock − stock_reserved` (con `CHECK` para que nunca quede negativo).
 - **Pagos:** `mp_payment_id` es único, así que el mismo webhook dos veces no duplica nada. Confirmar
   siempre consultando el pago a la API de MP, después de validar la firma.
-- **SMS sin duplicados:** `notifications.dedupe_key` es único (ej. `recordatorio_24h:<turno>`).
+- **Avisos sin duplicados:** `notifications.dedupe_key` es único (ej. `recordatorio_24h:<turno>:<inicio>`).
 - **Dinero:** pesos enteros (`*_ars`, sin centavos). **Fechas:** `timestamptz`; los horarios del local son
   hora de Tucumán (`BUSINESS_TIME_ZONE` en `lib/format.ts`).
 
@@ -214,19 +222,20 @@ para títulos y Archivo para UI) **todavía no está aprobada por el cliente**. 
 
 Logos en `public/brand/`.
 
-## Deploy (Vercel + Neon)
+## Deploy (Netlify + Neon, gratis)
 
-1. Crear el proyecto en Neon (región São Paulo, `sa-east-1`) y copiar la URL pooled a `DATABASE_URL`.
-2. Importar el repo en Vercel, cargar las variables de `.env.example` (incluido `CRON_SECRET`, generalo con
-   `openssl rand -hex 32`) y desplegar.
-3. Correr `pnpm db:migrate` y `pnpm db:seed` apuntando a la base de producción (desde local o un job).
-4. **Mercado Pago:** en Tus integraciones → Webhooks, URL `https://<dominio>/api/webhooks/mercadopago`, evento
+Guía paso a paso de dónde sacar cada clave: `guias/credenciales.md` en los archivos del proyecto.
+
+1. **Neon:** crear el proyecto (región São Paulo, `sa-east-1`) y copiar la URL pooled a `DATABASE_URL`.
+2. **Netlify:** Add new site → Import from GitHub → este repo, rama `main`. El build sale de `netlify.toml`.
+   Cargar las variables de `.env.example` en Site configuration → Environment variables (`CRON_SECRET` con
+   `openssl rand -hex 32`). `NEXT_PUBLIC_APP_URL` y `BETTER_AUTH_URL` = la URL del sitio.
+3. Correr `pnpm db:migrate` y `pnpm db:seed` apuntando a la base de producción (desde local).
+4. **Mercado Pago:** en Tus integraciones → Webhooks, URL `https://<sitio>/api/webhooks/mercadopago`, evento
    "Pagos", y copiar la clave secreta a `MP_WEBHOOK_SECRET`.
-5. **Twilio:** un Verify Service (códigos) y un Messaging Service con un número que mande a Argentina.
-   Activá *Smart Encoding* en el Messaging Service: los SMS llevan tildes y así salen más baratos.
-6. **Crons:** `vercel.json` corre `/api/cron/tareas` una vez por día (lo único que permite Vercel Hobby). Para
-   los recordatorios de 2 h y los reintentos hace falta correrlo seguido: el workflow
-   `.github/workflows/cron.yml` lo llama cada 10 min. Cargá en GitHub → Settings → Secrets → Actions
-   `CRON_URL` (`https://<dominio>/api/cron/tareas`) y `CRON_SECRET`. GitHub puede demorar unos minutos los
-   crons y los pausa si el repo pasa 60 días sin actividad (se reactivan en la pestaña Actions). Con
-   Vercel Pro, borrá el workflow y poné `"*/10 * * * *"` en `vercel.json`.
+5. **Mail:** con dominio propio, Resend (`RESEND_API_KEY`, 3000 mails/mes gratis, dominio verificado). Sin
+   dominio, una cuenta de Gmail de la barbería con contraseña de aplicación en `SMTP_URL` (~500 mails/día).
+   `MAIL_FROM` es el remitente.
+6. **Fotos:** Netlify Blobs no necesita configuración.
+7. **Cron:** `netlify/functions/tareas.mts` llama a `/api/cron/tareas` cada 10 min con `CRON_SECRET`. Se ve en
+   Logs → Functions → `tareas`.

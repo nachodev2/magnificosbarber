@@ -107,14 +107,14 @@ export function AppointmentView({
         <h1 className="text-display-l text-ink">{headline}</h1>
         {a.customerName && a.status === "confirmado" ? (
           <p className="text-body text-ink-muted">
-            {a.customerName.split(" ")[0]}, tu turno quedó reservado. Te mandamos la confirmación por SMS.
+            {a.customerName.split(" ")[0]}, tu turno quedó reservado. Te mandamos la confirmación por mail.
           </p>
         ) : null}
       </motion.header>
 
       {moved ? (
         <motion.p variants={fadeUp} initial="hidden" animate="show" role="status" className="rounded-lg bg-primary-soft p-4 text-body text-ink">
-          Listo, tu turno ahora es {moved}. Te mandamos la confirmación por SMS.
+          Listo, tu turno ahora es {moved}. Te mandamos la confirmación por mail.
         </motion.p>
       ) : null}
 

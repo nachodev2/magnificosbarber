@@ -76,6 +76,7 @@ export async function saveBarber(_prev: ActionState, formData: FormData): Promis
   const parsed = barberSchema.safeParse({
     name: formData.get("name"),
     phone: formData.get("phone") ?? "",
+    email: formData.get("email") ?? "",
     active: formData.get("active"),
     serviceIds: formData.getAll("serviceIds"),
   });

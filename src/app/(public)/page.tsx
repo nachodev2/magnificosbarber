@@ -16,7 +16,7 @@ export default function HomePage() {
           sin vueltas
         </h1>
         <p className="max-w-sm text-body text-ink-muted">
-          Elegí el servicio, el día y el horario. Pagás la seña y listo: te llega la confirmación por SMS.
+          Elegí el servicio, el día y el horario. Pagás la seña y listo: te llega la confirmación por mail.
         </p>
 
         <div className="flex flex-col gap-3 pt-2">

@@ -11,7 +11,7 @@ import type { AgendaItem } from "../queries";
 
 const WINDOW_DAYS = 45;
 
-/** Mover un turno a otro horario libre del mismo barbero. El cliente recibe un SMS. */
+/** Mover un turno a otro horario libre del mismo barbero. El cliente recibe un mail. */
 export function RescheduleSheet({
   item,
   pending,
@@ -61,7 +61,7 @@ export function RescheduleSheet({
       open={Boolean(item)}
       onOpenChange={(open) => !open && close()}
       title={`Reprogramar a ${current?.customerName ?? "el cliente"}`}
-      description={`Hoy está para el ${when}. La seña sigue valiendo y le avisamos por SMS.`}
+      description={`Hoy está para el ${when}. La seña sigue valiendo y le avisamos por mail.`}
     >
       <SlotPicker days={days} loading={days === null} date={date} onDateChange={setDate} slot={slot} onSlotChange={setSlot} />
       <div className="sticky bottom-0 -mx-4 flex flex-col-reverse gap-2 border-t border-line bg-surface-raised px-4 pt-4 sm:-mx-6 sm:flex-row sm:justify-end sm:px-6">

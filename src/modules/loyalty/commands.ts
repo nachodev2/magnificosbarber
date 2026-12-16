@@ -106,7 +106,7 @@ export async function recordFinishedAppointment(appointmentId: string, tx?: Tx):
 
 /**
  * Llamala cuando el turno pasa a `ausente`. Si usaba el beneficio (gratis o descuento), el cliente
- * lo pierde y vuelve a juntar cortes (−cortes del programa; los sellos de más se mantienen). Devuelve `lostFree: true` para mandarle el SMS.
+ * lo pierde y vuelve a juntar cortes (−cortes del programa; los sellos de más se mantienen). Devuelve `lostFree: true` para mandarle el mail.
  */
 export async function recordNoShow(appointmentId: string, tx?: Tx): Promise<{ lostFree: boolean; balance: number }> {
   const id = z.uuid().parse(appointmentId);

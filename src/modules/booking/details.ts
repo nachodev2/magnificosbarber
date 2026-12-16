@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { appointments, barbers, customers, payments, services } from "@/lib/db/schema";
 import { hashToken } from "./token";
 
-/** Turno con todo lo que se muestra en el link privado y en los SMS. */
+/** Turno con todo lo que se muestra en el link privado y en los mails. */
 export async function getAppointmentDetails(where: { id: string } | { token: string }) {
   const [row] = await db
     .select({
@@ -21,9 +21,11 @@ export async function getAppointmentDetails(where: { id: string } | { token: str
       customerId: customers.id,
       customerName: customers.name,
       customerPhone: customers.phone,
+      customerEmail: customers.email,
       barberId: barbers.id,
       barberName: barbers.name,
       barberPhone: barbers.phone,
+      barberEmail: barbers.email,
       serviceId: appointments.serviceId,
       serviceName: services.name,
       durationMin: services.durationMin,

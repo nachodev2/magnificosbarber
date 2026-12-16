@@ -8,7 +8,7 @@ import { notifyConfirmed } from "./notify";
 
 /**
  * Lo llama el webhook de Mercado Pago cuando cambia el pago de una seña. Idempotente.
- * - approved + pendiente_pago → confirmado (y SMS).
+ * - approved + pendiente_pago → confirmado (y mail).
  * - approved + vencido (pagó tarde): si el horario sigue libre, se confirma igual;
  *   si ya lo tomó otro, queda anotado para que el admin lo resuelva a mano.
  * - Rechazos: no se hace nada; el bloqueo vence solo y el horario se libera.
@@ -23,7 +23,7 @@ export async function onDepositPaymentUpdate(update: PaymentUpdate & { appointme
       .where(eq(appointments.id, update.appointmentId))
       .for("update");
     if (!a) return false;
-    if (a.status === "confirmado") return true; // reintento del webhook: reenviar SMS si faltó (dedupe)
+    if (a.status === "confirmado") return true; // reintento del webhook: reenviar el mail si faltó (dedupe)
     if (!canTransition(a.status, "confirmado")) {
       await tx
         .update(appointments)

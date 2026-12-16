@@ -2,14 +2,15 @@ import "server-only";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { barbers, customers, orderItems, orders } from "@/lib/db/schema";
+import { env } from "@/lib/env";
 import { formatArs } from "@/lib/format";
 import { formatArPhone } from "@/lib/phone";
-import { sendSms } from "@/modules/notifications";
+import { sendMail } from "@/modules/notifications";
 import { DELIVERY_UI } from "./status";
 
 /**
- * SMS al barbero cuando se paga un pedido. Los pedidos no tienen barbero asignado:
- * avisa al primero activo con celular cargado (el dueño, por orden). Deduplicado por pedido.
+ * Mail al barbero cuando se paga un pedido. Los pedidos no tienen barbero asignado:
+ * avisa al primero activo con mail cargado (el dueño, por orden). Deduplicado por pedido.
  */
 export async function notifyShopOrderPaid(orderId: string) {
   const [order] = await db
@@ -26,12 +27,12 @@ export async function notifyShopOrderPaid(orderId: string) {
   if (!order) return;
 
   const [barber] = await db
-    .select({ phone: barbers.phone })
+    .select({ email: barbers.email })
     .from(barbers)
-    .where(and(eq(barbers.active, true), isNotNull(barbers.phone)))
+    .where(and(eq(barbers.active, true), isNotNull(barbers.email)))
     .orderBy(asc(barbers.sortOrder), asc(barbers.createdAt))
     .limit(1);
-  if (!barber?.phone) return;
+  if (!barber?.email) return;
 
   const items = await db
     .select({ name: orderItems.name, qty: orderItems.qty })
@@ -39,14 +40,16 @@ export async function notifyShopOrderPaid(orderId: string) {
     .where(eq(orderItems.orderId, orderId));
 
   const body = [
-    `Pedido nuevo de la tienda: ${order.customerName ?? "Cliente"} (${formatArPhone(order.customerPhone)}).`,
-    items.map((i) => `${i.qty}× ${i.name}`).join(", ") + ".",
-    `Total ${formatArs(order.totalArs)}. ${DELIVERY_UI[order.delivery].label}.`,
-  ].join(" ");
+    `${order.customerName ?? "Cliente"} (${formatArPhone(order.customerPhone)}) pagó un pedido de la tienda:`,
+    items.map((i) => `${i.qty}× ${i.name}`).join("\n"),
+    `Total ${formatArs(order.totalArs)}. Entrega: ${DELIVERY_UI[order.delivery].label}.`,
+    `Lo ves en el panel: ${env.NEXT_PUBLIC_APP_URL}/admin/tienda`,
+  ].join("\n\n");
 
-  await sendSms({
+  await sendMail({
     kind: "barbero_pedido_nuevo",
-    to: barber.phone,
+    to: barber.email,
+    subject: `Pedido nuevo: ${order.customerName ?? "Cliente"}, ${formatArs(order.totalArs)}`,
     body,
     dedupeKey: `barbero_pedido_nuevo:${order.id}`,
     orderId: order.id,
