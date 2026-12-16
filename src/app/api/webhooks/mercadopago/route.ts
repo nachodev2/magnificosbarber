@@ -1,7 +1,6 @@
 import type { NextRequest } from "next/server";
-import { onDepositPaymentUpdate } from "@/modules/booking";
-import { onShopPaymentUpdate } from "@/modules/shop";
-import { processMpPayment, verifyMpSignature, type PaymentHandlers } from "@/modules/payments";
+import { processMpPayment, verifyMpSignature } from "@/modules/payments";
+import { paymentHandlers } from "./handlers";
 
 /**
  * Webhook de Mercado Pago. Configurá la URL en Tus integraciones → Webhooks
@@ -10,11 +9,6 @@ import { processMpPayment, verifyMpSignature, type PaymentHandlers } from "@/mod
  * Respuestas: 200 si se procesó o no nos interesa, 401 si la firma no valida,
  * 500 si algo falló (MP reintenta).
  */
-const handlers: PaymentHandlers = {
-  sena: onDepositPaymentUpdate,
-  tienda: onShopPaymentUpdate,
-};
-
 export async function POST(request: NextRequest) {
   const url = request.nextUrl;
   const body = (await request.json().catch(() => null)) as {
@@ -38,7 +32,7 @@ export async function POST(request: NextRequest) {
   if (!valid) return new Response("Firma inválida", { status: 401 });
 
   try {
-    await processMpPayment(dataId, handlers);
+    await processMpPayment(dataId, paymentHandlers);
     return new Response(null, { status: 200 });
   } catch (error) {
     console.error(`[mp] error procesando el pago ${dataId}`, error);

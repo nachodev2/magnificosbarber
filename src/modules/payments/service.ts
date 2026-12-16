@@ -3,7 +3,14 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { payments, type paymentKind, type paymentStatus } from "@/lib/db/schema";
 import { env } from "@/lib/env";
-import { checkoutUrl, createMpPreference, getMpPayment, mapMpStatus, type MpPreferenceInput } from "./mercadopago";
+import {
+  checkoutUrl as mpCheckoutUrl,
+  createMpPreference,
+  getMpPayment,
+  mapMpStatus,
+  type MpPayment,
+  type MpPreferenceInput,
+} from "./mercadopago";
 
 export type PaymentKind = (typeof paymentKind.enumValues)[number];
 export type PaymentStatus = (typeof paymentStatus.enumValues)[number];
@@ -35,6 +42,13 @@ export async function createPreference(
     })
     .returning({ id: payments.id });
 
+  if (devPaymentsEnabled()) {
+    // Sin Mercado Pago en local: un checkout simulado en /dev/pago (ver devPay).
+    const preferenceId = `dev-${row.id}`;
+    await db.update(payments).set({ mpPreferenceId: preferenceId }).where(eq(payments.id, row.id));
+    return { paymentId: row.id, preferenceId, initPoint: `${env.NEXT_PUBLIC_APP_URL}/dev/pago/${row.id}` };
+  }
+
   const abs = (u: string) => (u.startsWith("http") ? u : `${env.NEXT_PUBLIC_APP_URL}${u}`);
   const pref = await createMpPreference(
     {
@@ -55,7 +69,45 @@ export async function createPreference(
   return { paymentId: row.id, preferenceId: pref.id, initPoint: pref.init_point };
 }
 
-export { checkoutUrl };
+/** Modo dev: sin MP_ACCESS_TOKEN y fuera de producción, los pagos se simulan. */
+export function devPaymentsEnabled() {
+  return !env.MP_ACCESS_TOKEN && env.NODE_ENV !== "production";
+}
+
+/** URL para (volver a) pagar una preferencia. */
+export function checkoutUrl(preferenceId: string) {
+  if (preferenceId.startsWith("dev-")) return `/dev/pago/${preferenceId.slice(4)}`;
+  return mpCheckoutUrl(preferenceId);
+}
+
+/**
+ * Simula el webhook de un pago (solo en desarrollo, sin Mercado Pago): pasa por el mismo
+ * camino que un pago real, así reservas y tienda se prueban de punta a punta en local.
+ */
+export async function devPay(paymentId: string, approve: boolean, handlers: PaymentHandlers) {
+  if (!devPaymentsEnabled()) throw new Error("Los pagos simulados solo existen en desarrollo sin MP_ACCESS_TOKEN.");
+  const [row] = await db.select().from(payments).where(eq(payments.id, paymentId));
+  if (!row) return null;
+  await applyMpPayment(
+    {
+      id: Date.now(),
+      status: approve ? "approved" : "rejected",
+      status_detail: approve ? "accredited" : "cc_rejected_other_reason",
+      external_reference: row.id,
+      transaction_amount: row.amountArs,
+      currency_id: "ARS",
+      date_approved: approve ? new Date().toISOString() : null,
+    },
+    handlers,
+  );
+  return row;
+}
+
+export async function getPaymentForDev(paymentId: string) {
+  if (!devPaymentsEnabled()) return null;
+  const [row] = await db.select().from(payments).where(eq(payments.id, paymentId));
+  return row ?? null;
+}
 
 export type PaymentUpdate = {
   paymentId: string;
@@ -89,7 +141,12 @@ const RANK: Record<PaymentStatus, number> = {
  * Idempotente: el mismo webhook puede llegar varias veces.
  */
 export async function processMpPayment(mpPaymentId: string, handlers: PaymentHandlers) {
-  const mpPayment = await getMpPayment(mpPaymentId);
+  await applyMpPayment(await getMpPayment(mpPaymentId), handlers);
+}
+
+/** Aplica un pago de MP ya consultado (o simulado en desarrollo) a la fila y al módulo dueño. */
+async function applyMpPayment(mpPayment: MpPayment, handlers: PaymentHandlers) {
+  const mpPaymentId = String(mpPayment.id);
   const ref = mpPayment.external_reference;
   if (!ref || !/^[0-9a-f-]{36}$/i.test(ref)) {
     console.warn(`[mp] pago ${mpPaymentId} sin external_reference nuestro`);

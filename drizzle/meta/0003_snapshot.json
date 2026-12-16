@@ -1,5 +1,5 @@
 {
-  "id": "24577b2e-dccf-4bf2-8e17-17ca6e3d662b",
+  "id": "0d141e31-1b34-4643-b9b9-4f4e19d7f1cb",
   "prevId": "2fbc7d79-8e0a-4ec6-9ee8-a8a84bf4ebb8",
   "version": "7",
   "dialect": "postgresql",
@@ -1160,13 +1160,6 @@
           "notNull": true,
           "default": false
         },
-        "discount_percent": {
-          "name": "discount_percent",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
         "price_ars": {
           "name": "price_ars",
           "type": "integer",
@@ -1295,22 +1288,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "appointments_one_active_discount_per_customer": {
-          "name": "appointments_one_active_discount_per_customer",
-          "columns": [
-            {
-              "expression": "customer_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"appointments\".\"discount_percent\" > 0 AND \"appointments\".\"status\" IN ('pendiente_pago', 'confirmado', 'en_curso')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -1373,14 +1350,6 @@
         "appointments_free_no_deposit": {
           "name": "appointments_free_no_deposit",
           "value": "NOT \"appointments\".\"is_free\" OR (\"appointments\".\"deposit_ars\" = 0 AND \"appointments\".\"status\" <> 'pendiente_pago')"
-        },
-        "appointments_discount_range": {
-          "name": "appointments_discount_range",
-          "value": "\"appointments\".\"discount_percent\" BETWEEN 0 AND 100"
-        },
-        "appointments_single_reward": {
-          "name": "appointments_single_reward",
-          "value": "NOT (\"appointments\".\"is_free\" AND \"appointments\".\"discount_percent\" > 0)"
         },
         "appointments_timer_order": {
           "name": "appointments_timer_order",
@@ -2319,6 +2288,20 @@
           "primaryKey": false,
           "notNull": false
         },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "next_attempt_at": {
+          "name": "next_attempt_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
         "appointment_id": {
           "name": "appointment_id",
           "type": "uuid",
@@ -2357,6 +2340,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "notifications_queue_idx": {
+          "name": "notifications_queue_idx",
+          "columns": [
+            {
+              "expression": "next_attempt_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"notifications\".\"status\" = 'pendiente'",
           "concurrently": false,
           "method": "btree",
           "with": {}
