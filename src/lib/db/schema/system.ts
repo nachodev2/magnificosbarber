@@ -1,4 +1,5 @@
-import { index, jsonb, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { index, integer, jsonb, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { appointments } from "./appointments";
 import { orders } from "./shop";
 import { createdAt } from "./_shared";
@@ -29,8 +30,10 @@ export const notificationKind = pgEnum("notification_kind", [
 export const notificationStatus = pgEnum("notification_status", ["pendiente", "enviado", "fallido"]);
 
 /**
- * Registro de SMS enviados. `dedupe_key` único evita mandar dos veces el mismo aviso
- * (cada SMS cuesta), ej. "recordatorio_24h:<appointment_id>".
+ * Cola y registro de SMS. `dedupe_key` único evita mandar dos veces el mismo aviso
+ * (cada SMS cuesta), ej. "recordatorio_24h:<appointment_id>:<starts_at>".
+ * `pendiente` = por enviar (o reintentando): el cron toma los que tienen `next_attempt_at`
+ * vencido. `fallido` = se rindió (error permanente o sin más reintentos).
  */
 export const notifications = pgTable(
   "notifications",
@@ -43,6 +46,10 @@ export const notifications = pgTable(
     dedupeKey: text("dedupe_key").notNull().unique(),
     providerId: text("provider_id"),
     error: text("error"),
+    /** Intentos de envío hechos. */
+    attempts: integer("attempts").notNull().default(0),
+    /** Cuándo se puede volver a intentar (también sirve de "lease" mientras uno lo está mandando). */
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
     appointmentId: uuid("appointment_id").references(() => appointments.id, {
       onDelete: "set null",
     }),
@@ -50,7 +57,12 @@ export const notifications = pgTable(
     sentAt: timestamp("sent_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [index("notifications_appointment_idx").on(t.appointmentId)],
+  (t) => [
+    index("notifications_appointment_idx").on(t.appointmentId),
+    index("notifications_queue_idx")
+      .on(t.nextAttemptAt)
+      .where(sql`${t.status} = 'pendiente'`),
+  ],
 );
 
 /** Quién cambió qué y cuándo, para acciones sensibles del panel. */
