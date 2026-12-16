@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { AdminNav } from "@/components/admin/admin-nav";
+import { AdminNav, AdminNavList } from "@/components/admin/admin-nav";
 import { AdminUser } from "@/components/admin/admin-user";
 import { Logo } from "@/components/brand/logo";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,7 +22,9 @@ export default function PanelLayout({ children }: LayoutProps<"/admin">) {
         <Link href="/admin" className="px-3" aria-label="Agenda">
           <Logo variant="wordmark" title="" className="h-auto w-32 text-primary" />
         </Link>
-        <AdminNav orientation="vertical" />
+        <Suspense fallback={<AdminNavList orientation="vertical" pathname={null} />}>
+          <AdminNav orientation="vertical" />
+        </Suspense>
       </aside>
 
       <div className="flex min-w-0 flex-col">
@@ -36,7 +38,9 @@ export default function PanelLayout({ children }: LayoutProps<"/admin">) {
             </Suspense>
           </div>
           <div className="px-4 lg:hidden">
-            <AdminNav orientation="horizontal" />
+            <Suspense fallback={<AdminNavList orientation="horizontal" pathname={null} />}>
+              <AdminNav orientation="horizontal" />
+            </Suspense>
           </div>
         </header>
         <main className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
