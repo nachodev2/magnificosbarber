@@ -11,7 +11,7 @@ import { type ActionState, failure, success } from "@/modules/catalog/action-sta
 import { idSchema } from "@/modules/catalog/schemas";
 import { getAppointmentDetails, getRescheduleAvailability, hasPaidDeposit, rescheduleAppointment } from "@/modules/booking";
 import { recordFinishedAppointment, recordNoShow } from "@/modules/loyalty";
-import { queueCustomerSms } from "./notify";
+import { flushSmsQueue, queueCustomerSms } from "./notify";
 import { barberIdForUser } from "./queries";
 
 type Locked = {
@@ -120,6 +120,7 @@ export async function markNoShow(id: string): Promise<ActionState> {
     await tx.insert(auditLog).values({ actorId: session.user.id, action: "ausente", entity: "appointment", entityId: appt.id, data: { lostFree } });
     return success(lostFree ? "Marcado como ausente. Perdió el corte gratis y le avisamos por SMS." : "Marcado como ausente.");
   });
+  flushSmsQueue();
   revalidateAgenda();
   return result;
 }
@@ -143,6 +144,7 @@ export async function cancelAppointment(id: string): Promise<ActionState> {
     await tx.insert(auditLog).values({ actorId: session.user.id, action: "cancelar", entity: "appointment", entityId: appt.id });
     return success("Turno cancelado. El horario quedó libre.");
   });
+  flushSmsQueue();
   revalidateAgenda();
   return result;
 }

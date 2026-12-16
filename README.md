@@ -34,8 +34,23 @@ pnpm dev
 | `pnpm db:seed [--demo]` | Carga inicial idempotente |
 
 Las variables están documentadas en [`.env.example`](.env.example) y se validan al arrancar en
-[`src/lib/env.ts`](src/lib/env.ts). Twilio y Mercado Pago son opcionales hasta que su módulo los use
-(`requireEnv("MP_ACCESS_TOKEN")`).
+[`src/lib/env.ts`](src/lib/env.ts).
+
+### Probar todo sin claves reales
+
+Con solo `DATABASE_URL`, `BETTER_AUTH_SECRET` y `SEED_ADMIN_*` el flujo completo anda en local
+(`pnpm dev`, nunca en producción):
+
+| Falta | Qué pasa en local |
+| --- | --- |
+| Twilio Verify / Messaging | El código de verificación y cada SMS se imprimen en la terminal de `pnpm dev` (`[otp dev]`, `[sms dev]`). |
+| `MP_ACCESS_TOKEN` | "Pagar la seña" y el checkout de la tienda abren un Mercado Pago simulado en `/dev/pago/<id>` con **Aprobar** y **Rechazar**. Pasa por el mismo camino que el webhook real, así que el turno se confirma, el stock se descuenta y salen los SMS. |
+| `MP_WEBHOOK_SECRET` | El webhook acepta notificaciones sin firma. |
+| `CRON_SECRET` | `/api/cron/tareas` queda abierto: `curl localhost:3000/api/cron/tareas` corre los vencidos, los recordatorios y la cola de SMS. |
+
+Recorrido sugerido: reservá en `/reservar` (el código sale en la terminal), aprobá la seña simulada, mirá el
+turno en el panel, arrancá y finalizá el corte, y revisá la tarjeta en `/tarjeta`. Para ver los
+recordatorios sin esperar, mové el turno a dentro de 20 h en `pnpm db:studio` y llamá al cron.
 
 ## Arquitectura
 
@@ -46,8 +61,9 @@ src/
 │  ├─ admin/login/         login del panel
 │  ├─ admin/(panel)/       panel: agenda, clientes, servicios, horarios, barberos, tienda, estadísticas, ajustes
 │  ├─ api/auth/[...all]/   Better Auth
-│  ├─ api/webhooks/        Mercado Pago (a crear por el módulo payments)
-│  ├─ api/cron/            tareas de Vercel Cron (a crear: liberar vencidos, recordatorios)
+│  ├─ api/webhooks/        Mercado Pago (handlers.ts: a qué módulo va cada pago)
+│  ├─ api/cron/tareas/     cron: libera vencidos, encola recordatorios y manda la cola de SMS
+│  ├─ dev/pago/[id]/       Mercado Pago simulado (solo en desarrollo sin MP_ACCESS_TOKEN)
 │  └─ ui/                  vitrina de componentes (404 en producción)
 ├─ components/
 │  ├─ ui/                  componentes base del design system (Button, Field, Input, Sheet, Switch…)
@@ -130,8 +146,20 @@ números y el snapshot no choquen.
   la misma transacción, llama a `recordFinishedAppointment` de `loyalty`. Cada acción bloquea la fila del turno
   (`SELECT … FOR UPDATE`), así que dos toques seguidos no suman dos veces. La pregunta "¿Empezó el corte?" aparece
   `agenda_start_prompt_minutes` antes del turno (Ajustes). Un usuario `barbero` ve solo sus turnos.
-- **Avisos desde el panel:** marcar ausente un turno gratis y cancelar un turno confirmado dejan el SMS en
-  `notifications` (estado `pendiente`, `dedupe_key` `<tipo>:<turno>`); lo envía el módulo `notifications`.
+- **SMS en cola:** todo SMS es una fila de `notifications`. `sendSms` la crea y la manda en el momento;
+  `enqueueSms(input, tx)` solo la encola (dentro de la transacción de la acción) y la manda
+  `processSmsQueue`. Si Twilio falla, queda `pendiente` y se reintenta a 1, 5, 15 y 60 min (5 intentos);
+  un número inválido (400 de Twilio) o el último intento la pasan a `fallido`. El worker toma filas con
+  `FOR UPDATE SKIP LOCKED` y un "lease" de 2 min, así dos crons en paralelo no mandan dos veces.
+- **Avisos al cliente:** confirmado, reprogramado y cancelado (`modules/booking/notify.ts`), corte gratis
+  perdido y cancelación desde el panel (`modules/agenda/notify.ts`, se encolan en la transacción y se
+  mandan apenas responde la acción). Al barbero: turno nuevo, reprogramado por el cliente, cancelado y
+  pedido de la tienda.
+- **Recordatorios** (`modules/booking/reminders.ts`): 24 h antes (si falta entre 3 y 24 h, con link para
+  reprogramar) y 2 h antes (entre 20 min y 2 h, con la dirección de Ajustes). No se mandan si el turno se
+  confirmó o reprogramó hace poco (6 h y 1 h). El `dedupe_key` lleva el horario
+  (`recordatorio_24h:<turno>:<inicio>`): sale una vez, y otra si el turno se mueve. Si al mandarlo el turno
+  ya no está confirmado en ese horario, se descarta.
 - **Stock:** `stock` es lo físico y `stock_reserved` lo apartado en checkouts; disponible =
   `stock − stock_reserved` (con `CHECK` para que nunca quede negativo).
 - **Pagos:** `mp_payment_id` es único, así que el mismo webhook dos veces no duplica nada. Confirmar
@@ -184,5 +212,16 @@ Logos en `public/brand/`.
 ## Deploy (Vercel + Neon)
 
 1. Crear el proyecto en Neon (región São Paulo, `sa-east-1`) y copiar la URL pooled a `DATABASE_URL`.
-2. Importar el repo en Vercel, cargar las variables de `.env.example` y desplegar.
+2. Importar el repo en Vercel, cargar las variables de `.env.example` (incluido `CRON_SECRET`, generalo con
+   `openssl rand -hex 32`) y desplegar.
 3. Correr `pnpm db:migrate` y `pnpm db:seed` apuntando a la base de producción (desde local o un job).
+4. **Mercado Pago:** en Tus integraciones → Webhooks, URL `https://<dominio>/api/webhooks/mercadopago`, evento
+   "Pagos", y copiar la clave secreta a `MP_WEBHOOK_SECRET`.
+5. **Twilio:** un Verify Service (códigos) y un Messaging Service con un número que mande a Argentina.
+   Activá *Smart Encoding* en el Messaging Service: los SMS llevan tildes y así salen más baratos.
+6. **Crons:** `vercel.json` corre `/api/cron/tareas` una vez por día (lo único que permite Vercel Hobby). Para
+   los recordatorios de 2 h y los reintentos hace falta correrlo seguido: el workflow
+   `.github/workflows/cron.yml` lo llama cada 10 min. Cargá en GitHub → Settings → Secrets → Actions
+   `CRON_URL` (`https://<dominio>/api/cron/tareas`) y `CRON_SECRET`. GitHub puede demorar unos minutos los
+   crons y los pausa si el repo pasa 60 días sin actividad (se reactivan en la pestaña Actions). Con
+   Vercel Pro, borrá el workflow y poné `"*/10 * * * *"` en `vercel.json`.

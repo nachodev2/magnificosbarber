@@ -22,6 +22,13 @@
       "when": 1797422816800,
       "tag": "0002_booking-reprogramar",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797424257119,
+      "tag": "0003_notifications-cola",
+      "breakpoints": true
     }
   ]
 }
