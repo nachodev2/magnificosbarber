@@ -2,8 +2,9 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { customers, orders } from "@/lib/db/schema";
-import { notifyShopOrderPaid, type PaymentStatus } from "./deps";
+import { orders } from "@/lib/db/schema";
+import type { PaymentStatus } from "@/modules/payments";
+import { notifyShopOrderPaid } from "./notify";
 import { commitOrderStock, releaseOrderStock, restockOrder, takeStockWithoutReservation } from "./stock";
 
 const inputSchema = z.object({
@@ -73,12 +74,5 @@ export async function onShopPaymentUpdate(input: ShopPaymentUpdate): Promise<voi
     return false;
   });
 
-  if (paid) {
-    const [row] = await db
-      .select({ id: orders.id, totalArs: orders.totalArs, customerName: customers.name })
-      .from(orders)
-      .innerJoin(customers, eq(customers.id, orders.customerId))
-      .where(eq(orders.id, orderId));
-    if (row) await notifyShopOrderPaid(row).catch((e) => console.error("[shop] aviso de pedido", e));
-  }
+  if (paid) await notifyShopOrderPaid(orderId).catch((e) => console.error("[shop] aviso de pedido", e));
 }

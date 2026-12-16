@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { onDepositPaymentUpdate } from "@/modules/booking";
+import { onShopPaymentUpdate } from "@/modules/shop";
 import { processMpPayment, verifyMpSignature, type PaymentHandlers } from "@/modules/payments";
 
 /**
@@ -11,10 +12,7 @@ import { processMpPayment, verifyMpSignature, type PaymentHandlers } from "@/mod
  */
 const handlers: PaymentHandlers = {
   sena: onDepositPaymentUpdate,
-  // El módulo shop conecta acá su onShopPaymentUpdate.
-  tienda: async (update) => {
-    console.warn(`[mp] pago de tienda ${update.mpPaymentId} sin handler todavía`);
-  },
+  tienda: onShopPaymentUpdate,
 };
 
 export async function POST(request: NextRequest) {

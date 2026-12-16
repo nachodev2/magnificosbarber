@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getSettings } from "@/lib/settings";
+import { checkoutUrl } from "@/modules/payments";
 import { OrderView } from "@/modules/shop/components/order-view";
 import { ShopHeader } from "@/modules/shop/components/shop-header";
 import { getOrder, getOrderPreferenceId } from "@/modules/shop/queries";
@@ -40,7 +41,7 @@ async function Order({
     <OrderView
       order={order}
       returnState={typeof estado === "string" ? estado : undefined}
-      payUrl={preferenceId ? `https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=${encodeURIComponent(preferenceId)}` : null}
+      payUrl={preferenceId ? checkoutUrl(preferenceId) : null}
       whatsappPhone={settings.whatsapp_phone}
     />
   );
