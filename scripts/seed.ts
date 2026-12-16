@@ -70,10 +70,10 @@ async function seedDemo(barberId: string) {
   const rows = await db
     .insert(schema.services)
     .values([
-      { name: "Corte", durationMin: 45, priceArs: 12000, depositArs: 3000, sortOrder: 1 },
-      { name: "Corte + barba", durationMin: 60, priceArs: 15000, depositArs: 4000, sortOrder: 2 },
-      { name: "Barba", durationMin: 30, priceArs: 7000, depositArs: 2000, sortOrder: 3 },
-      { name: "Mascarilla facial", durationMin: 20, priceArs: 6000, depositArs: 2000, countsForLoyalty: false, sortOrder: 4 },
+      { name: "Corte", durationMin: 45, priceArs: 12000, depositPercent: 30, sortOrder: 1 },
+      { name: "Corte + barba", durationMin: 60, priceArs: 15000, depositPercent: 30, sortOrder: 2 },
+      { name: "Barba", durationMin: 30, priceArs: 7000, depositPercent: 30, sortOrder: 3 },
+      { name: "Mascarilla facial", durationMin: 20, priceArs: 6000, depositPercent: 30, countsForLoyalty: false, sortOrder: 4 },
     ])
     .returning({ id: schema.services.id });
   await db.insert(schema.barberServices).values(rows.map((s) => ({ barberId, serviceId: s.id })));

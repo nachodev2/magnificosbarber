@@ -36,6 +36,13 @@
       "when": 1797425428934,
       "tag": "0004_beneficio-descuento",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797425513559,
+      "tag": "0005_sena-porcentaje",
+      "breakpoints": true
     }
   ]
 }

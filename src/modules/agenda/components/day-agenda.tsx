@@ -228,6 +228,14 @@ function AppointmentRow({
               {item.discountPercent}% de descuento
             </Badge>
           ) : null}
+          {!item.isFree &&
+          item.depositArs > 0 &&
+          item.status !== "pendiente_pago" &&
+          item.depositArs >= Math.round((item.priceArs * (100 - item.discountPercent)) / 100) ? (
+            <Badge tone="neutral" className={running ? "border-on-primary/40 text-on-primary" : undefined}>
+              Pagó todo
+            </Badge>
+          ) : null}
         </div>
         <p className={cn("text-body", running ? "text-on-primary/80" : "text-ink-muted")}>
           {item.serviceName}
