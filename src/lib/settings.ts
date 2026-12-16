@@ -20,6 +20,8 @@ export const settingsSchema = z.object({
   booking_window_days: z.number().int().min(1).max(120).default(30),
   /** Minutos que se guarda el stock mientras se paga un pedido. */
   shop_hold_minutes: z.number().int().min(3).max(60).default(15),
+  /** Minutos antes del turno en que el panel pregunta "¿Empezó el corte?". */
+  agenda_start_prompt_minutes: z.number().int().min(0).max(60).default(5),
   /** WhatsApp del negocio para "Coordino con el barbero" (E.164 sin +, ej. 5493815551234). */
   whatsapp_phone: z.string().default(""),
   /** Dirección que se muestra en la confirmación. */
