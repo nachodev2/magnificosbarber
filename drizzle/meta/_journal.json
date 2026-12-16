@@ -15,6 +15,13 @@
       "when": 1797391342374,
       "tag": "0001_appointments_no_overlap",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797422816800,
+      "tag": "0002_booking-reprogramar",
+      "breakpoints": true
     }
   ]
 }

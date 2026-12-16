@@ -18,7 +18,7 @@ export async function notifyConfirmed(appointmentId: string) {
   const customerBody = [
     `${BRAND}: tu turno de ${a.serviceName} quedó confirmado para ${when} con ${a.barberName}.`,
     a.isFree ? "Es tu corte gratis: si faltás sin cancelar, lo perdés." : null,
-    `Para verlo o cancelarlo: ${manageUrl(a.id, true)}`,
+    `Para verlo o reprogramarlo: ${manageUrl(a.id, true)}`,
   ]
     .filter(Boolean)
     .join(" ");
@@ -68,6 +68,45 @@ export async function notifyCancelled(appointmentId: string) {
         to: a.barberPhone,
         body: `Turno cancelado: ${a.customerName ?? "Cliente"}, ${a.serviceName}, ${when}. El horario quedó libre.`,
         dedupeKey: `barbero_turno_cancelado:${a.id}`,
+        appointmentId: a.id,
+      }),
+    );
+  }
+  await Promise.all(tasks);
+}
+
+/** SMS de turno reprogramado. Deduplicado por turno y nuevo horario (se puede mover más de una vez). */
+export async function notifyRescheduled(appointmentId: string, previousStartsAt: Date, by: "cliente" | "staff") {
+  const a = await getAppointmentDetails({ id: appointmentId });
+  if (!a || a.status !== "confirmado") return;
+  const when = `el ${dayText(a.startsAt)} a las ${formatTime(a.startsAt)}`;
+  const before = `${dayText(previousStartsAt)} a las ${formatTime(previousStartsAt)}`;
+  const key = `${a.id}:${a.startsAt.toISOString()}`;
+
+  const tasks = [
+    sendSms({
+      kind: "turno_reprogramado",
+      to: a.customerPhone,
+      body: [
+        by === "staff"
+          ? `${BRAND}: movimos tu turno de ${a.serviceName} para ${when} con ${a.barberName}.`
+          : `${BRAND}: reprogramaste tu turno de ${a.serviceName}. Ahora es ${when} con ${a.barberName}.`,
+        a.depositArs > 0 && !a.isFree ? "Tu seña sigue valiendo." : null,
+        `Para verlo o moverlo: ${manageUrl(a.id, true)}`,
+      ]
+        .filter(Boolean)
+        .join(" "),
+      dedupeKey: `turno_reprogramado:${key}`,
+      appointmentId: a.id,
+    }),
+  ];
+  if (a.barberPhone && by === "cliente") {
+    tasks.push(
+      sendSms({
+        kind: "barbero_turno_reprogramado",
+        to: a.barberPhone,
+        body: `Turno reprogramado: ${a.customerName ?? "Cliente"}, ${a.serviceName}. Pasó del ${before} al ${when.replace(/^el /, "")}.`,
+        dedupeKey: `barbero_turno_reprogramado:${key}`,
         appointmentId: a.id,
       }),
     );

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gt, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { db, type Tx } from "@/lib/db";
 import {
   BLOCKING_STATUSES,
@@ -98,11 +98,17 @@ export async function getAvailability({
   barberId,
   from,
   days,
+  excludeAppointmentId,
+  minNoticeMinutes,
 }: {
   service: Pick<BookingService, "durationMin" | "barberIds">;
   barberId: string | null;
   from: LocalDate;
   days: number;
+  /** Al reprogramar, el turno propio no cuenta como ocupado. */
+  excludeAppointmentId?: string;
+  /** Pisa la anticipación mínima de los ajustes (el panel puede mover un turno a cualquier hora futura). */
+  minNoticeMinutes?: number;
 }): Promise<DayAvailability[]> {
   const settings = await getSettings();
   const today = todayLocal();
@@ -137,6 +143,7 @@ export async function getAvailability({
         and(
           inArray(appointments.barberId, barberIds),
           inArray(appointments.status, [...BLOCKING_STATUSES]),
+          excludeAppointmentId ? ne(appointments.id, excludeAppointmentId) : undefined,
           lt(appointments.startsAt, rangeEnd),
           gt(appointments.endsAt, rangeStart),
           // Un pendiente_pago con el bloqueo vencido ya no ocupa el horario.
@@ -149,7 +156,7 @@ export async function getAvailability({
       ),
   ]);
 
-  const notBefore = new Date(now.getTime() + settings.booking_min_notice_minutes * 60_000);
+  const notBefore = new Date(now.getTime() + (minNoticeMinutes ?? settings.booking_min_notice_minutes) * 60_000);
   const result: DayAvailability[] = [];
   for (let date = start; date <= end; date = addDays(date, 1)) {
     result.push({

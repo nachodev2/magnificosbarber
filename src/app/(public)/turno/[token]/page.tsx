@@ -65,6 +65,7 @@ async function TurnoLoader({ params, searchParams }: Pick<PageProps<"/turno/[tok
       payUrl={preference?.preferenceId ? checkoutUrl(preference.preferenceId) : null}
       paymentReturn={pago === "ok" ? "ok" : pago === "error" ? "error" : null}
       address={settings.business_address || null}
+      rescheduleNoticeMinutes={settings.booking_reschedule_notice_minutes}
     />
   );
 }

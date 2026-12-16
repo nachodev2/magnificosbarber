@@ -9,6 +9,7 @@ import {
   loyaltyEntries,
   services,
 } from "@/lib/db/schema";
+import { manageUrl } from "@/modules/booking";
 import { cardStateFromBalance, LOST_FREE_NOTICE_DAYS, STAMPS_FOR_FREE } from "./rules";
 import type { LoyaltyHistoryItem, NextAppointment } from "./types";
 
@@ -75,6 +76,7 @@ export async function getLoyaltyHistory(
 export async function getNextAppointment(customerId: string, now = new Date()): Promise<NextAppointment | null> {
   const [row] = await db
     .select({
+      id: appointments.id,
       startsAt: appointments.startsAt,
       serviceName: services.name,
       barberName: barbers.name,
@@ -97,7 +99,8 @@ export async function getNextAppointment(customerId: string, now = new Date()): 
     .orderBy(asc(appointments.startsAt))
     .limit(1);
   if (!row) return null;
-  return { ...row, status: row.status as NextAppointment["status"] };
+  const { id, ...rest } = row;
+  return { ...rest, status: row.status as NextAppointment["status"], manageUrl: manageUrl(id) };
 }
 
 /** Todo lo que muestra la tarjeta pública. null si el cliente no existe. */

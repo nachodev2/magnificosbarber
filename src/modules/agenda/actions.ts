@@ -1,6 +1,7 @@
 "use server";
 
 import { eq } from "drizzle-orm";
+import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/auth/session";
 import { db, type Tx } from "@/lib/db";
@@ -8,6 +9,7 @@ import { appointments, auditLog, customers } from "@/lib/db/schema";
 import { canTransition, type AppointmentStatus } from "@/modules/appointments/status";
 import { type ActionState, failure, success } from "@/modules/catalog/action-state";
 import { idSchema } from "@/modules/catalog/schemas";
+import { getAppointmentDetails, getRescheduleAvailability, hasPaidDeposit, rescheduleAppointment } from "@/modules/booking";
 import { recordFinishedAppointment, recordNoShow } from "@/modules/loyalty";
 import { queueCustomerSms } from "./notify";
 import { barberIdForUser } from "./queries";
@@ -19,6 +21,7 @@ type Locked = {
   startsAt: Date;
   startedAt: Date | null;
   isFree: boolean;
+  depositArs: number;
   customerPhone: string;
   customerName: string | null;
 };
@@ -36,6 +39,7 @@ async function lockAppointment(tx: Tx, id: string): Promise<Locked | undefined> 
       startsAt: appointments.startsAt,
       startedAt: appointments.startedAt,
       isFree: appointments.isFree,
+      depositArs: appointments.depositArs,
       customerPhone: customers.phone,
       customerName: customers.name,
     })
@@ -128,6 +132,8 @@ export async function cancelAppointment(id: string): Promise<ActionState> {
     const appt = await lockAppointment(tx, appointmentId);
     if (!appt || (ownBarberId && appt.barberId !== ownBarberId)) return failure(NOT_FOUND);
     if (appt.status === "cancelado") return success("Ya estaba cancelado.");
+    // Regla del negocio: un turno con la seña pagada no se cancela, se reprograma.
+    if (hasPaidDeposit(appt)) return failure("Los turnos con seña no se cancelan: reprogramalo.");
     if (!canTransition(appt.status, "cancelado")) return failure("Este turno ya no se puede cancelar.");
     await tx
       .update(appointments)
@@ -139,4 +145,38 @@ export async function cancelAppointment(id: string): Promise<ActionState> {
   });
   revalidateAgenda();
   return result;
+}
+
+export type RescheduleDay = { date: string; slots: { startsAt: string; barberIds: string[] }[] };
+
+const slotsSchema = z.object({
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  days: z.number().int().min(1).max(62),
+});
+
+/** Horarios libres del mismo barbero para mover un turno (sin anticipación mínima). */
+export async function getRescheduleSlots(id: string, input: z.input<typeof slotsSchema>): Promise<RescheduleDay[] | null> {
+  const { appointmentId, ownBarberId } = await guard(id);
+  const parsed = slotsSchema.safeParse(input);
+  if (!appointmentId || !parsed.success) return null;
+  const appt = await getAppointmentDetails({ id: appointmentId });
+  if (!appt || (ownBarberId && appt.barberId !== ownBarberId)) return null;
+  const days = await getRescheduleAvailability(appt, { ...parsed.data, actor: "staff" });
+  return days.map((d) => ({
+    date: d.date,
+    slots: d.slots.map((s) => ({ startsAt: s.startsAt.toISOString(), barberIds: s.barberIds })),
+  }));
+}
+
+/** Reprograma un turno confirmado. Le avisa al cliente por SMS con el nuevo horario. */
+export async function rescheduleFromAgenda(id: string, startsAt: string): Promise<ActionState> {
+  const { session, appointmentId, ownBarberId } = await guard(id);
+  const when = z.iso.datetime().safeParse(startsAt);
+  if (!appointmentId || !when.success) return failure(NOT_FOUND);
+  const appt = await getAppointmentDetails({ id: appointmentId });
+  if (!appt || (ownBarberId && appt.barberId !== ownBarberId)) return failure(NOT_FOUND);
+
+  const res = await rescheduleAppointment({ id: appointmentId }, new Date(when.data), { kind: "staff", userId: session.user.id });
+  revalidateAgenda();
+  return res.ok ? success("Turno reprogramado. Le avisamos al cliente por SMS.") : failure(res.error);
 }

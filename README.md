@@ -112,6 +112,11 @@ números y el snapshot no choquen.
   Reservar = una transacción que primero pasa a `vencido` los `pendiente_pago` con `hold_expires_at`
   vencido de ese barbero y después inserta. Si Postgres devuelve `23P01`, el horario se ocupó:
   mostrale al cliente otros horarios. Nunca valides disponibilidad solo en el cliente.
+- **Turnos señados no se cancelan, se reprograman** (ni el cliente ni el barbero). Solo se cancelan los
+  turnos sin seña (gratis o servicio sin seña) y los que todavía no pagaron. Reglas en
+  `modules/booking/rules.ts`; mover un turno es `rescheduleAppointment` de `@/modules/booking` (mismo
+  barbero, la restricción de exclusión evita pisar otro turno). El cliente puede reprogramar hasta
+  `booking_reschedule_notice_minutes` antes (default 2 h); el panel, hasta la hora del turno.
 - **Estados del turno:** `pendiente_pago → confirmado → en_curso → finalizado | cancelado | ausente`, más
   `vencido` (no pagó la seña a tiempo). Las transiciones válidas están en `modules/appointments/status.ts`.
 - **Corte gratis:** saldo = `SUM(delta)` de `loyalty_entries`. `corte` +1 solo al finalizar un servicio

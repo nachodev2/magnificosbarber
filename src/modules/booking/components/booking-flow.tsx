@@ -369,8 +369,8 @@ export function BookingFlow({
                   {canUseFree && free
                     ? "Si no venís y no cancelaste antes, perdés el corte gratis."
                     : service.depositArs > 0
-                      ? `La seña se descuenta del total (${formatArs(service.priceArs)}). Podés cancelar cuando quieras desde el link que te mandamos, pero la seña no se devuelve.`
-                      : "Podés cancelar cuando quieras desde el link que te mandamos por SMS."}
+                      ? `La seña se descuenta del total (${formatArs(service.priceArs)}). Los turnos con seña no se cancelan: si no podés venir, lo reprogramás desde el link que te mandamos por SMS.`
+                      : "Podés reprogramarlo o cancelarlo desde el link que te mandamos por SMS."}
                 </motion.p>
               </AnimatePresence>
 
