@@ -1,18 +1,23 @@
 import type { Metadata } from "next";
 import { AdminSection } from "@/components/admin/admin-section";
-import { EmptyState } from "@/components/admin/empty-state";
 import { PageHeader } from "@/components/admin/page-header";
+import { BarbersManager } from "@/modules/catalog/components/barbers-manager";
+import { listBarbers, listServices } from "@/modules/catalog/queries";
 
 export const metadata: Metadata = { title: "Barberos" };
 
-// Módulo: admin-catalog. Reemplazar el EmptyState por la sección real.
 export default function BarberosPage() {
   return (
     <>
-      <PageHeader title="Barberos" description="Con un solo barbero no se muestra el selector. Al sumar otro, el cliente puede elegir." />
+      <PageHeader title="Barberos" description="Quién atiende y qué servicios hace cada uno." />
       <AdminSection>
-        <EmptyState title="Solo estás vos" description="Cuando sumes un barbero, vas a poder asignarle horarios y servicios." />
+        <BarbersList />
       </AdminSection>
     </>
   );
+}
+
+async function BarbersList() {
+  const [barbers, services] = await Promise.all([listBarbers(), listServices()]);
+  return <BarbersManager barbers={barbers} services={services} />;
 }

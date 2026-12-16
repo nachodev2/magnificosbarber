@@ -121,6 +121,12 @@ números y el snapshot no choquen.
   único `(appointment_id, kind)` hace que finalizar dos veces no sume dos veces. Un cliente no puede tener
   dos turnos gratis activos (`appointments_one_active_free_per_customer`). El turno gratis no pide seña y
   nace `confirmado`.
+- **Timer del corte (agenda):** `confirmado → en_curso` guarda `started_at`; `Finalizar` guarda `finished_at` y, en
+  la misma transacción, llama a `recordFinishedAppointment` de `loyalty`. Cada acción bloquea la fila del turno
+  (`SELECT … FOR UPDATE`), así que dos toques seguidos no suman dos veces. La pregunta "¿Empezó el corte?" aparece
+  `agenda_start_prompt_minutes` antes del turno (Ajustes). Un usuario `barbero` ve solo sus turnos.
+- **Avisos desde el panel:** marcar ausente un turno gratis y cancelar un turno confirmado dejan el SMS en
+  `notifications` (estado `pendiente`, `dedupe_key` `<tipo>:<turno>`); lo envía el módulo `notifications`.
 - **Stock:** `stock` es lo físico y `stock_reserved` lo apartado en checkouts; disponible =
   `stock − stock_reserved` (con `CHECK` para que nunca quede negativo).
 - **Pagos:** `mp_payment_id` es único, así que el mismo webhook dos veces no duplica nada. Confirmar
