@@ -11,7 +11,7 @@ export default defineConfig({
   dialect: "postgresql",
   dbCredentials: {
     // Para migrar usá la conexión directa de Neon (sin -pooler) si el pooler da problemas.
-    url: process.env.DATABASE_MIGRATION_URL ?? process.env.DATABASE_URL,
+    url: process.env.DATABASE_MIGRATION_URL || process.env.DATABASE_URL,
   },
   strict: true,
   verbose: true,
