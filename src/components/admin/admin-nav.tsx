@@ -1,0 +1,67 @@
+"use client";
+
+import { motion } from "motion/react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { cn } from "@/lib/cn";
+import { transition } from "@/lib/motion";
+import { ADMIN_NAV } from "./nav-items";
+
+function isActive(pathname: string, href: string) {
+  return href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/**
+ * Navegación del panel. Móvil: tira horizontal con indicador que se desliza.
+ * Escritorio: barra lateral. El indicador usa layoutId (spring corto, solo transform).
+ */
+export function AdminNav({ orientation }: { orientation: "horizontal" | "vertical" }) {
+  const pathname = usePathname();
+  const vertical = orientation === "vertical";
+
+  return (
+    <nav aria-label="Secciones del panel">
+      <ul
+        className={cn(
+          vertical
+            ? "flex flex-col gap-1"
+            : "-mx-4 flex snap-x gap-1 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        )}
+      >
+        {ADMIN_NAV.map(({ href, label, icon: Icon }) => {
+          const active = isActive(pathname, href);
+          return (
+            <li key={href} className="relative snap-start">
+              <Link
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "relative z-10 flex h-11 items-center gap-3 rounded-md text-label whitespace-nowrap",
+                  "transition-[color,background-color] duration-[var(--mb-duration-fast)] ease-out-strong",
+                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+                  vertical ? "px-3" : "px-3",
+                  active ? "text-ink" : "text-ink-muted hover:text-ink",
+                  vertical && !active && "hover:bg-surface-sunken",
+                )}
+              >
+                <Icon aria-hidden="true" className="size-4.5 shrink-0" strokeWidth={1.75} />
+                {label}
+              </Link>
+              {active ? (
+                <motion.span
+                  layoutId={`admin-nav-${orientation}`}
+                  transition={transition.snappy}
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute",
+                    vertical ? "inset-0 rounded-md bg-primary-soft" : "inset-x-3 bottom-0 h-0.5 rounded-full bg-primary",
+                  )}
+                />
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
