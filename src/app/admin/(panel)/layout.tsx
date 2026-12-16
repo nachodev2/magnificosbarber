@@ -28,7 +28,7 @@ export default function PanelLayout({ children }: LayoutProps<"/admin">) {
       </aside>
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-20 border-b border-line bg-surface/90 backdrop-blur-sm">
+        <header className="sticky top-0 z-20 border-b border-line bg-surface">
           <div className="flex h-14 items-center justify-between px-4 sm:px-6">
             <Link href="/admin" className="lg:invisible" aria-label="Agenda">
               <Logo variant="wordmark" title="" className="h-auto w-24 text-primary" />

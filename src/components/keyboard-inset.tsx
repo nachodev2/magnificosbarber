@@ -26,11 +26,17 @@ export function KeyboardInset() {
     const touch = window.matchMedia("(pointer: coarse)");
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
     let timer: number | undefined;
+    let last = -1;
 
     const update = () => {
-      const inset = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+      const raw = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
       // Menos de 80px es la barra del navegador que se esconde, no el teclado.
-      root.style.setProperty("--mb-keyboard", `${inset > 80 ? Math.round(inset) : 0}px`);
+      const inset = raw > 80 ? Math.round(raw) : 0;
+      // Solo se escribe si cambió: tocar una variable de :root recalcula estilos de toda la página,
+      // y visualViewport avisa en cada cuadro mientras se scrollea.
+      if (inset === last) return;
+      last = inset;
+      root.style.setProperty("--mb-keyboard", `${inset}px`);
     };
 
     const reveal = (el: HTMLElement) => {
