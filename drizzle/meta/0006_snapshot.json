@@ -1,6 +1,6 @@
 {
-  "id": "3495481b-2e59-461c-8602-058ce7693128",
-  "prevId": "3002a896-8023-49e2-a53f-86990861fe0c",
+  "id": "5b9b5caf-7f2a-4d05-8d0c-a9870aea5655",
+  "prevId": "e9c5ef86-2b06-4bd5-aac1-caae37013bca",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -789,9 +789,9 @@
           "primaryKey": false,
           "notNull": true
         },
-        "deposit_ars": {
-          "name": "deposit_ars",
-          "type": "integer",
+        "deposit_percent": {
+          "name": "deposit_percent",
+          "type": "smallint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
@@ -846,9 +846,9 @@
           "name": "services_price_nonneg",
           "value": "\"services\".\"price_ars\" >= 0"
         },
-        "services_deposit_range": {
-          "name": "services_deposit_range",
-          "value": "\"services\".\"deposit_ars\" >= 0 AND \"services\".\"deposit_ars\" <= \"services\".\"price_ars\""
+        "services_deposit_percent_range": {
+          "name": "services_deposit_percent_range",
+          "value": "\"services\".\"deposit_percent\" >= 0 AND \"services\".\"deposit_percent\" <= 100"
         }
       },
       "isRLSEnabled": false
@@ -2305,11 +2305,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "to_phone": {
+          "name": "to_phone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "to_address": {
           "name": "to_address",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": true,
+          "default": "''"
         },
         "subject": {
           "name": "subject",

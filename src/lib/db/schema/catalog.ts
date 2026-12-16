@@ -45,7 +45,8 @@ export const services = pgTable(
     durationMin: integer("duration_min").notNull(),
     /** Montos en pesos enteros (ARS, sin centavos). */
     priceArs: integer("price_ars").notNull(),
-    depositArs: integer("deposit_ars").notNull().default(0),
+    /** Seña como % del precio final (con descuento, si tiene). 0 = sin seña. */
+    depositPercent: smallint("deposit_percent").notNull().default(0),
     /** Si el corte suma un sello para el corte gratis. */
     countsForLoyalty: boolean("counts_for_loyalty").notNull().default(true),
     active: boolean("active").notNull().default(true),
@@ -56,7 +57,7 @@ export const services = pgTable(
   (t) => [
     check("services_duration_positive", sql`${t.durationMin} > 0`),
     check("services_price_nonneg", sql`${t.priceArs} >= 0`),
-    check("services_deposit_range", sql`${t.depositArs} >= 0 AND ${t.depositArs} <= ${t.priceArs}`),
+    check("services_deposit_percent_range", sql`${t.depositPercent} >= 0 AND ${t.depositPercent} <= 100`),
   ],
 );
 

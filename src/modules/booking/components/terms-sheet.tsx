@@ -24,6 +24,7 @@ export function TermsSheet({
   onOpenChange,
   kind,
   depositArs,
+  paidInFull,
   discountPercent,
   cutsRequired,
   rescheduleNoticeMinutes,
@@ -34,6 +35,8 @@ export function TermsSheet({
   onOpenChange: (open: boolean) => void;
   kind: TermsKind;
   depositArs: number;
+  /** Eligió pagar el corte completo en vez de la seña. */
+  paidInFull: boolean;
   discountPercent: number;
   cutsRequired: number;
   rescheduleNoticeMinutes: number;
@@ -53,17 +56,20 @@ export function TermsSheet({
           "Magníficos Barber no se hace responsable por turnos perdidos.",
         ]
       : [
-          `La seña de ${formatArs(depositArs)} asegura tu horario: el barbero te reserva ese tiempo solo a vos. Se descuenta del total.`,
-          "Los turnos con seña no se cancelan ni se devuelven: solo se reprograman.",
+          paidInFull
+            ? `Pagás el corte completo (${formatArs(depositArs)}): en el local no pagás nada más. Funciona como seña: el barbero te reserva ese tiempo solo a vos.`
+            : `La seña de ${formatArs(depositArs)} asegura tu horario: el barbero te reserva ese tiempo solo a vos. Se descuenta del total.`,
+          `Los turnos ${paidInFull ? "pagos" : "con seña"} no se cancelan ni se devuelven: solo se reprograman.`,
           `Si no podés venir, reprogramalo ${until} desde el link que te mandamos por mail.`,
           kind === "descuento"
-            ? `Si faltás sin reprogramar, perdés la seña sin excepciones y también tu ${discountPercent}% de descuento: volvés a juntar los ${cutsRequired} cortes desde cero.`
-            : "Si faltás sin reprogramar a tiempo, perdés la seña sin excepciones.",
+            ? `Si faltás sin reprogramar, perdés ${paidInFull ? "lo que pagaste" : "la seña"} sin excepciones y también tu ${discountPercent}% de descuento: volvés a juntar los ${cutsRequired} cortes desde cero.`
+            : `Si faltás sin reprogramar a tiempo, perdés ${paidInFull ? "lo que pagaste" : "la seña"} sin excepciones.`,
           "Magníficos Barber no se hace responsable por turnos perdidos.",
         ];
 
-  const title = kind === "corte_gratis" ? "Antes de confirmar tu corte gratis" : "Antes de pagar la seña";
-  const action = kind === "corte_gratis" ? "Confirmar corte gratis" : "Ir a pagar la seña";
+  const title =
+    kind === "corte_gratis" ? "Antes de confirmar tu corte gratis" : paidInFull ? "Antes de pagar tu turno" : "Antes de pagar la seña";
+  const action = kind === "corte_gratis" ? "Confirmar corte gratis" : paidInFull ? "Ir a pagar" : "Ir a pagar la seña";
 
   return (
     <Sheet

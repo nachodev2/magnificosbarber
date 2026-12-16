@@ -36,7 +36,7 @@ export async function notifyConfirmed(appointmentId: string) {
       kind: "barbero_turno_nuevo",
       to: a.barberEmail ?? "",
       subject: `Turno nuevo: ${a.customerName ?? "Cliente"}, ${dayText(a.startsAt)} ${formatTime(a.startsAt)}`,
-      body: `${a.customerName ?? "Cliente"} (${formatArPhone(a.customerPhone)}) reservó ${a.serviceName} para ${when}.${a.isFree ? "\n\nEs su corte gratis." : ""}${a.discountPercent > 0 ? `\n\nTiene ${a.discountPercent}% de descuento.` : ""}`,
+      body: `${a.customerName ?? "Cliente"} (${formatArPhone(a.customerPhone)}) reservó ${a.serviceName} para ${when}.${a.isFree ? "\n\nEs su corte gratis." : ""}${a.discountPercent > 0 ? `\n\nTiene ${a.discountPercent}% de descuento.` : ""}${paidInFull(a) ? "\n\nPagó el total." : ""}`,
       dedupeKey: `barbero_turno_nuevo:${a.id}`,
       appointmentId: a.id,
     }),
@@ -108,4 +108,8 @@ export async function notifyRescheduled(appointmentId: string, previousStartsAt:
     );
   }
   await Promise.all(tasks);
+}
+
+function paidInFull(a: { isFree: boolean; depositArs: number; priceArs: number; discountPercent: number }) {
+  return !a.isFree && a.depositArs > 0 && a.depositArs >= Math.round((a.priceArs * (100 - a.discountPercent)) / 100);
 }

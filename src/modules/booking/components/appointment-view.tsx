@@ -65,6 +65,7 @@ export function AppointmentView({
   const [moved, setMoved] = useState<string | null>(null);
   const [cancelling, startCancel] = useTransition();
 
+  const totalArs = Math.round((a.priceArs * (100 - a.discountPercent)) / 100);
   const holdActive = a.status === "pendiente_pago" && a.holdExpiresAt !== null && new Date(a.holdExpiresAt) > new Date();
   const waitingPayment = a.status === "pendiente_pago" && paymentReturn === "ok" && polls < POLL_MAX;
   const isFuture = new Date(a.startsAt) > new Date();
@@ -142,12 +143,15 @@ export function AppointmentView({
         <Row label="Pago">
           {a.isFree ? (
             "Corte gratis, sin seña"
+          ) : a.depositArs > 0 && a.depositArs >= totalArs ? (
+            <span data-numeric>
+              Pago completo de {formatArs(a.depositArs)} {a.status === "pendiente_pago" ? "(pendiente)" : "(pagado)"}
+              {a.discountPercent > 0 ? `, con ${a.discountPercent}% de descuento` : ""}
+            </span>
           ) : a.depositArs > 0 ? (
             <span data-numeric>
               Seña {formatArs(a.depositArs)} {a.status === "pendiente_pago" ? "(pendiente)" : "(pagada)"} · Total{" "}
-              {a.discountPercent > 0
-                ? `${formatArs(Math.round((a.priceArs * (100 - a.discountPercent)) / 100))} con ${a.discountPercent}% de descuento`
-                : formatArs(a.priceArs)}
+              {a.discountPercent > 0 ? `${formatArs(totalArs)} con ${a.discountPercent}% de descuento` : formatArs(a.priceArs)}
             </span>
           ) : (
             <span data-numeric>Total {formatArs(a.priceArs)}, pagás en el local</span>
@@ -167,7 +171,7 @@ export function AppointmentView({
         {holdActive && payUrl && !waitingPayment ? (
           <>
             <a href={payUrl} className={buttonClasses({ size: "lg", block: true })}>
-              Pagar seña de {formatArs(a.depositArs)}
+              {a.depositArs >= totalArs ? `Pagar ${formatArs(a.depositArs)}` : `Pagar seña de ${formatArs(a.depositArs)}`}
             </a>
             <p className="text-center text-caption text-ink-muted">
               Te guardamos el horario hasta las <time dateTime={a.holdExpiresAt!}>{formatTime(new Date(a.holdExpiresAt!))}</time>.
