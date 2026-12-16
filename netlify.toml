@@ -1,0 +1,10 @@
+# Netlify detecta Next.js solo (adaptador OpenNext). Acá van el build y las funciones propias.
+[build]
+  command = "pnpm build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  directory = "netlify/functions"

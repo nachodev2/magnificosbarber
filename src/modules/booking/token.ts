@@ -4,7 +4,7 @@ import { env } from "@/lib/env";
 
 /**
  * Token del link privado del turno (/turno/<token>). Se deriva del id con el secreto
- * del servidor, así se puede volver a armar el link para un SMS sin guardarlo en claro.
+ * del servidor, así se puede volver a armar el link para un mail sin guardarlo en claro.
  * En la base queda solo el hash (manage_token_hash) para buscarlo.
  */
 export function manageToken(appointmentId: string) {

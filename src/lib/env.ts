@@ -6,7 +6,7 @@ import { z } from "zod";
  * Si falta una obligatoria, la app falla al arrancar con un mensaje claro
  * en lugar de romperse en medio de una reserva.
  *
- * Las integraciones que todavía no están configuradas (Twilio, Mercado Pago)
+ * Las integraciones que todavía no están configuradas (mail, Mercado Pago)
  * son opcionales acá: cada módulo valida lo suyo con `requireEnv` cuando las usa.
  */
 const schema = z.object({
@@ -20,16 +20,12 @@ const schema = z.object({
   MP_ACCESS_TOKEN: z.string().optional(),
   MP_WEBHOOK_SECRET: z.string().optional(),
 
-  // Twilio (OTP y avisos por SMS)
-  TWILIO_ACCOUNT_SID: z.string().optional(),
-  TWILIO_AUTH_TOKEN: z.string().optional(),
-  TWILIO_VERIFY_SERVICE_SID: z.string().optional(),
-  TWILIO_MESSAGING_SERVICE_SID: z.string().optional(),
+  // Mail (código de verificación y avisos). Resend (dominio propio) o SMTP (ej. Gmail).
+  MAIL_FROM: z.string().optional(),
+  RESEND_API_KEY: z.string().optional(),
+  SMTP_URL: z.string().optional(),
 
-  // Vercel Blob: fotos de productos de la tienda
-  BLOB_READ_WRITE_TOKEN: z.string().optional(),
-
-  // Vercel Cron: protege /api/cron/*
+  // Cron (Netlify Scheduled Function): protege /api/cron/*
   CRON_SECRET: z.string().optional(),
 });
 

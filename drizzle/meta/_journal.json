@@ -43,6 +43,20 @@
       "when": 1797425513559,
       "tag": "0005_sena-porcentaje",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797426833258,
+      "tag": "0006_avisos-por-mail",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797426834141,
+      "tag": "0007_avisos-por-mail-sin-telefono",
+      "breakpoints": true
     }
   ]
 }

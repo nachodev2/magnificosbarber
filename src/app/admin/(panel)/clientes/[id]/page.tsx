@@ -78,7 +78,7 @@ async function Cliente({ params }: { params: PageProps<"/admin/clientes/[id]">["
           </p>
         </div>
         <StampRow stamps={card.stamps} total={STAMPS_FOR_FREE} />
-        <CustomerActions customer={{ id: customer.id, name: customer.name, notes: customer.notes }} balance={balance} maxStamps={STAMPS_FOR_FREE * 2} />
+        <CustomerActions customer={{ id: customer.id, name: customer.name, email: customer.email, notes: customer.notes }} balance={balance} maxStamps={STAMPS_FOR_FREE * 2} />
       </section>
 
       <div className="grid gap-8 lg:grid-cols-2">

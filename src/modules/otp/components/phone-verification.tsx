@@ -6,38 +6,39 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Button, Field, Input } from "@/components/ui";
 import { fadeUp } from "@/lib/motion";
 import { formatArPhone } from "@/lib/phone";
-import { requestOtp, setCustomerName, verifyOtp } from "../actions";
+import { requestOtp, verifyOtp } from "../actions";
 import type { CustomerSession } from "../session";
 
-type Step = "phone" | "code" | "name";
+type Step = "phone" | "profile" | "code";
 
 const RESEND_SECONDS = 30;
 const CODE_LENGTH = 6;
 
 /**
- * Verificación del celular en dos pasos (número → código) y, con `askName`,
- * un tercero para el nombre si es la primera vez. Funciona dentro de cualquier
- * Server Component: avisa con `onVerified` y el padre decide. Sin `onVerified` hace router.refresh().
+ * Identificación del cliente sin cuenta: celular → (la primera vez: nombre, apellido y mail)
+ * → código que llega por mail. Funciona dentro de cualquier Server Component: avisa con
+ * `onVerified` y el padre decide. Sin `onVerified` hace router.refresh().
  */
 export function PhoneVerification({
   onVerified,
-  askName = false,
-  submitLabel = "Mandame el código",
+  submitLabel = "Seguir",
 }: {
   onVerified?: (customer: CustomerSession) => void;
-  askName?: boolean;
   submitLabel?: string;
 }) {
   const [step, setStep] = useState<Step>("phone");
   const [phoneInput, setPhoneInput] = useState("");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
-  const [name, setName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [email, setEmail] = useState("");
+  const [emailHint, setEmailHint] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [resendIn, setResendIn] = useState(0);
   const [pending, startTransition] = useTransition();
   const codeRef = useRef<HTMLInputElement>(null);
-  const nameRef = useRef<HTMLInputElement>(null);
+  const firstNameRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const done = (customer: CustomerSession) => (onVerified ? onVerified(customer) : router.refresh());
 
@@ -47,15 +48,31 @@ export function PhoneVerification({
     return () => clearTimeout(t);
   }, [resendIn]);
 
-  function sendCode(value: string) {
+  /** Pide el código. La primera vez el servidor contesta `needsProfile` y se piden los datos. */
+  function sendCode(value: string, withProfile = false) {
     setError(null);
     startTransition(async () => {
-      const res = await requestOtp({ phone: value });
+      const res = await requestOtp({
+        phone: value,
+        profile: withProfile ? { firstName, lastName, email } : undefined,
+      });
       if (!res.ok) {
+        if ("needsProfile" in res) {
+          setPhone(res.phone);
+          if (res.name && !firstName) {
+            const [first, ...rest] = res.name.split(" ");
+            setFirstName(first);
+            setLastName(rest.join(" "));
+          }
+          setStep("profile");
+          return;
+        }
         setError(res.error);
+        if (withProfile) firstNameRef.current?.focus();
         return;
       }
       setPhone(res.phone);
+      setEmailHint(res.emailHint);
       setCode("");
       setResendIn(RESEND_SECONDS);
       setStep("code");
@@ -72,26 +89,11 @@ export function PhoneVerification({
         codeRef.current?.focus();
         return;
       }
-      if (askName && !res.customer.name) {
-        setStep("name");
-        return;
-      }
       done(res.customer);
     });
   }
 
-  function saveName() {
-    setError(null);
-    startTransition(async () => {
-      const res = await setCustomerName({ name });
-      if (!res.ok) {
-        setError(res.error);
-        nameRef.current?.focus();
-        return;
-      }
-      done(res.customer);
-    });
-  }
+  const profileReady = firstName.trim().length >= 2 && lastName.trim().length >= 2 && /\S+@\S+\.\S+/.test(email);
 
   return (
     <AnimatePresence mode="wait" initial={false}>
@@ -108,7 +110,7 @@ export function PhoneVerification({
             sendCode(phoneInput);
           }}
         >
-          <Field label="Tu celular" hint="Con código de área, sin 0 ni 15. Te mandamos un código por SMS." error={error}>
+          <Field label="Tu celular" hint="Con código de área, sin 0 ni 15." error={error}>
             <Input
               type="tel"
               name="phone"
@@ -140,11 +142,8 @@ export function PhoneVerification({
           }}
         >
           <p className="text-body text-ink-muted">
-            Te mandamos un código al{" "}
-            <span className="font-semibold text-ink" data-numeric>
-              {formatArPhone(phone)}
-            </span>
-            .
+            Te mandamos un código a <span className="font-semibold text-ink">{emailHint}</span>. Si no lo ves, fijate
+            en spam o promociones.
           </p>
           <Field label="Código de verificación" error={error}>
             <Input
@@ -177,7 +176,7 @@ export function PhoneVerification({
                 setStep("phone");
               }}
             >
-              Cambiar número
+              Cambiar celular
             </Button>
             <Button variant="ghost" size="sm" disabled={resendIn > 0 || pending} onClick={() => sendCode(phone)}>
               {resendIn > 0 ? (
@@ -190,9 +189,9 @@ export function PhoneVerification({
         </motion.form>
       ) : null}
 
-      {step === "name" ? (
+      {step === "profile" ? (
         <motion.form
-          key="name"
+          key="profile"
           variants={fadeUp}
           initial="hidden"
           animate="show"
@@ -200,24 +199,64 @@ export function PhoneVerification({
           className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();
-            saveName();
+            sendCode(phone, true);
           }}
         >
-          <p className="text-body text-ink-muted">Es tu primera vez. ¿Cómo te llamás?</p>
-          <Field label="Nombre y apellido" error={error}>
+          <p className="text-body text-ink-muted">
+            Es tu primera vez con el{" "}
+            <span className="font-semibold text-ink" data-numeric>
+              {formatArPhone(phone)}
+            </span>
+            . Dejanos tus datos y te mandamos el código por mail.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Nombre">
+              <Input
+                ref={firstNameRef}
+                name="given-name"
+                autoComplete="given-name"
+                autoCapitalize="words"
+                autoFocus
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                required
+              />
+            </Field>
+            <Field label="Apellido">
+              <Input
+                name="family-name"
+                autoComplete="family-name"
+                autoCapitalize="words"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                required
+              />
+            </Field>
+          </div>
+          <Field label="Mail" hint="Ahí te llegan el código, la confirmación y los recordatorios." error={error}>
             <Input
-              ref={nameRef}
-              name="name"
-              autoComplete="name"
-              autoCapitalize="words"
-              autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              type="email"
+              name="email"
+              inputMode="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               required
             />
           </Field>
-          <Button type="submit" block loading={pending} disabled={name.trim().length < 2}>
-            Seguir
+          <Button type="submit" block loading={pending} disabled={!profileReady}>
+            Mandame el código
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setError(null);
+              setStep("phone");
+            }}
+          >
+            Cambiar celular
           </Button>
         </motion.form>
       ) : null}

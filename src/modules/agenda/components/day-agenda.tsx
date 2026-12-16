@@ -340,7 +340,7 @@ function ConfirmSheet({
       ? {
           title: `¿${name} no vino?`,
           description: c.item.isFree || c.item.discountPercent > 0
-            ? "Usaba el beneficio de la tarjeta: lo pierde, vuelve a juntar cortes desde cero y le avisamos por SMS. No se puede deshacer."
+            ? "Usaba el beneficio de la tarjeta: lo pierde, vuelve a juntar cortes desde cero y le avisamos por mail. No se puede deshacer."
             : "El turno queda como ausente y la seña no se devuelve. No se puede deshacer.",
           action: "Sí, no vino",
         }
@@ -348,7 +348,7 @@ function ConfirmSheet({
           title: `¿Cancelar el turno de las ${when}?`,
           description:
             c?.item.status === "confirmado"
-              ? `El horario queda libre y le avisamos a ${name} por SMS.`
+              ? `El horario queda libre y le avisamos a ${name} por mail.`
               : "El horario queda libre. Todavía no había pagado la seña.",
           action: "Sí, cancelar",
         };

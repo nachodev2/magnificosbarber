@@ -59,8 +59,8 @@ export function BarbersManager({ barbers, services }: { barbers: BarberRow[]; se
                 </span>
                 <div className="flex min-w-0 flex-col">
                   <p className="truncate text-title text-ink">{b.name}</p>
-                  <p className="text-caption text-ink-muted" data-numeric>
-                    {b.phone ? formatArPhone(b.phone) : "Sin celular para avisos"}
+                  <p className="truncate text-caption text-ink-muted">
+                    {b.email ?? "Sin mail para avisos"}
                   </p>
                 </div>
               </div>
@@ -122,7 +122,10 @@ function BarberForm({ barber, services, onDone }: { barber: BarberRow | null; se
       <Field label="Nombre y apellido" error={e.name}>
         <Input name="name" defaultValue={barber?.name} required maxLength={60} autoComplete="off" />
       </Field>
-      <Field label="Celular" optional error={e.phone} hint="Para avisarle por SMS de turnos nuevos y cancelaciones.">
+      <Field label="Mail" optional error={e.email} hint="Le avisamos por mail de turnos nuevos, reprogramados y pedidos de la tienda.">
+        <Input name="email" type="email" inputMode="email" autoCapitalize="none" spellCheck={false} defaultValue={barber?.email ?? ""} />
+      </Field>
+      <Field label="Celular" optional error={e.phone} hint="Para tenerlo a mano en el panel.">
         <Input name="phone" type="tel" inputMode="tel" defaultValue={barber?.phone ? formatArPhone(barber.phone) : ""} placeholder="381 555-1234" />
       </Field>
       <fieldset className="flex flex-col gap-1">

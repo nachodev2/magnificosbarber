@@ -30,12 +30,12 @@ export function verifyLoyaltyCardToken(token: string): string | null {
   return `${idHex.slice(0, 8)}-${idHex.slice(8, 12)}-${idHex.slice(12, 16)}-${idHex.slice(16, 20)}-${idHex.slice(20)}`;
 }
 
-/** Ruta relativa del link privado (para la tarjeta y para los SMS). */
+/** Ruta relativa del link privado (para la tarjeta y para los mails). */
 export function getLoyaltyCardPath(customerId: string) {
   return `/tarjeta/${createLoyaltyCardToken(customerId)}`;
 }
 
-/** URL absoluta, para mandar por SMS. */
+/** URL absoluta, para mandar por mail. */
 export function getLoyaltyCardUrl(customerId: string) {
   return new URL(getLoyaltyCardPath(customerId), env.NEXT_PUBLIC_APP_URL).toString();
 }

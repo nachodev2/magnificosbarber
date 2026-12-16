@@ -1,10 +1,10 @@
 import "server-only";
-import { and, eq, gt, inArray, lte, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, lte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { appointments, barbers, customers, notifications, services } from "@/lib/db/schema";
 import { BUSINESS_TIME_ZONE, formatTime } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
-import { enqueueSms } from "@/modules/notifications";
+import { enqueueMail } from "@/modules/notifications";
 import { dayText } from "./display";
 import { manageUrl } from "./token";
 
@@ -16,7 +16,7 @@ const MIN = 60_000;
  * varias veces, pero el `dedupe_key` (tipo + turno + horario) hace que salga una sola vez.
  * Si el turno se reprograma, el horario cambia y vuelve a corresponder recordatorio.
  *
- * `quietAfterConfirm`: no se recuerda un turno recién confirmado o reprogramado (el SMS de
+ * `quietAfterConfirm`: no se recuerda un turno recién confirmado o reprogramado (el mail de
  * confirmación ya avisó), ej. si reservás a las 9 para las 11 no te llega "te esperamos a las 11".
  */
 const RULES = [
@@ -55,7 +55,7 @@ export async function queueAppointmentReminders(now = new Date()) {
       startsAt: appointments.startsAt,
       createdAt: appointments.createdAt,
       confirmedAt: lastConfirm.at,
-      customerPhone: customers.phone,
+      customerEmail: customers.email,
       customerName: customers.name,
       serviceName: services.name,
       barberName: barbers.name,
@@ -68,6 +68,7 @@ export async function queueAppointmentReminders(now = new Date()) {
     .where(
       and(
         eq(appointments.status, "confirmado"),
+        isNotNull(customers.email),
         gt(appointments.startsAt, new Date(now.getTime() + RULES[1].from)),
         lte(appointments.startsAt, new Date(now.getTime() + RULES[0].to)),
       ),
@@ -86,12 +87,13 @@ export async function queueAppointmentReminders(now = new Date()) {
     const when = `${relativeDay(a.startsAt, now)} a las ${formatTime(a.startsAt)}`;
     const body =
       rule.kind === "recordatorio_24h"
-        ? `Magníficos Barber: ${name ? `${name}, t` : "T"}e esperamos ${when} para tu ${a.serviceName} con ${a.barberName}. Si no llegás, reprogramalo acá: ${manageUrl(a.id, true)}`
-        : `Magníficos Barber: ${name ? `${name}, t` : "T"}e esperamos ${when}${address ? ` en ${address}` : ""}. ¡Nos vemos!`;
+        ? `${name ? `${name}, t` : "T"}e esperamos ${when} para tu ${a.serviceName} con ${a.barberName}.\n\nSi no llegás, reprogramalo acá:\n${manageUrl(a.id, true)}`
+        : `${name ? `${name}, t` : "T"}e esperamos ${when}${address ? ` en ${address}` : ""}. ¡Nos vemos!`;
 
-    const id = await enqueueSms({
+    const id = await enqueueMail({
       kind: rule.kind,
-      to: a.customerPhone,
+      to: a.customerEmail ?? "",
+      subject: rule.kind === "recordatorio_24h" ? `Recordatorio: tu turno es ${when}` : `Te esperamos ${when}`,
       body,
       dedupeKey: `${rule.kind}:${a.id}:${a.startsAt.toISOString()}`,
       appointmentId: a.id,

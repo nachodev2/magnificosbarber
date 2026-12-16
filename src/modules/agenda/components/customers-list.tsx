@@ -130,6 +130,9 @@ function NewCustomerForm({ stampsForFree: STAMPS_FOR_FREE }: { stampsForFree: nu
       <Field label="Celular" error={e.phone} hint="Con el que va a entrar a su tarjeta.">
         <Input name="phone" type="tel" inputMode="tel" required placeholder="381 555-1234" autoComplete="off" />
       </Field>
+      <Field label="Mail" optional error={e.email} hint="Si no lo cargás, lo deja él la primera vez que entra.">
+        <Input name="email" type="email" inputMode="email" autoCapitalize="none" spellCheck={false} autoComplete="off" />
+      </Field>
       <Field label="Cortes que trae en la tarjeta física" error={e.stamps} hint={`De 0 a ${STAMPS_FOR_FREE}. Con ${STAMPS_FOR_FREE}, ya tiene el beneficio.`}>
         <Input name="stamps" type="number" inputMode="numeric" min={0} max={STAMPS_FOR_FREE} defaultValue={0} />
       </Field>

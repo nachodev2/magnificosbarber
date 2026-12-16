@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -16,14 +16,43 @@ async function clientIp() {
   return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
 }
 
-const requestSchema = z.object({ phone: arPhoneSchema });
+const personName = z
+  .string()
+  .trim()
+  .min(2, "Completá este dato.")
+  .max(40, "Es demasiado largo.")
+  .regex(/^[\p{L}\p{M}' .-]+$/u, "Usá solo letras.");
 
-/** Paso 1: manda el código por SMS. */
-export async function requestOtp(input: { phone: string }): Promise<{ ok: true; phone: string } | Fail> {
+const requestSchema = z.object({
+  phone: arPhoneSchema,
+  profile: z
+    .object({
+      firstName: personName,
+      lastName: personName,
+      email: z.string().trim().toLowerCase().pipe(z.email("Revisá el mail.")),
+    })
+    .optional(),
+});
+
+/**
+ * Paso 1: manda el código al mail del cliente. La primera vez devuelve `needsProfile` y el
+ * formulario pide nombre, apellido y mail antes de mandarlo.
+ */
+export async function requestOtp(input: {
+  phone: string;
+  profile?: { firstName: string; lastName: string; email: string };
+}): Promise<{ ok: true; phone: string; emailHint: string } | { ok: false; needsProfile: true; phone: string; name: string | null } | Fail> {
   const parsed = requestSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  const result = await requestCode(parsed.data.phone, await clientIp());
-  return result.ok ? { ok: true, phone: parsed.data.phone } : result;
+  const { phone, profile } = parsed.data;
+  const result = await requestCode(
+    phone,
+    await clientIp(),
+    profile && { name: `${profile.firstName} ${profile.lastName}`, email: profile.email },
+  );
+  if (result.ok) return { ok: true, phone, emailHint: result.emailHint };
+  if ("needsProfile" in result) return { ...result, phone };
+  return result;
 }
 
 const verifySchema = z.object({
@@ -40,10 +69,19 @@ export async function verifyOtp(input: { phone: string; code: string }): Promise
   const result = await checkCode(phone, code);
   if (!result.ok) return result;
 
+  // El mail y el nombre de la primera vez se guardan recién ahora, con el código validado.
+  // Si el cliente ya tenía, no se pisan.
   const [customer] = await db
     .insert(customers)
-    .values({ phone })
-    .onConflictDoUpdate({ target: customers.phone, set: { updatedAt: new Date() } })
+    .values({ phone, email: result.email, name: result.name })
+    .onConflictDoUpdate({
+      target: customers.phone,
+      set: {
+        email: sql`coalesce(${customers.email}, excluded.email)`,
+        name: sql`coalesce(${customers.name}, excluded.name)`,
+        updatedAt: new Date(),
+      },
+    })
     .returning({ customerId: customers.id, phone: customers.phone, name: customers.name });
 
   await createCustomerSession(customer.customerId);
@@ -59,7 +97,7 @@ const nameSchema = z.object({
     .regex(/^[\p{L}\p{M}' .-]+$/u, "Usá solo letras."),
 });
 
-/** Paso 3 (solo la primera vez): guarda el nombre del cliente. */
+/** Cambia el nombre del cliente con sesión (por si lo escribió mal). */
 export async function setCustomerName(input: { name: string }): Promise<{ ok: true; customer: CustomerSession } | Fail> {
   const parsed = nameSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };

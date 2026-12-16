@@ -47,6 +47,12 @@ export const barberSchema = z.object({
     .trim()
     .transform((v) => v || null)
     .pipe(z.union([z.null(), arPhoneSchema])),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .transform((v) => v || null)
+    .pipe(z.union([z.null(), z.email("Revisá el mail.")])),
   active: formBoolean,
   serviceIds: z.array(z.uuid()).default([]),
 });

@@ -81,11 +81,11 @@ function Acceso({ program }: { program: LoyaltyProgram }) {
           en el celu
         </h1>
         <p className="text-body text-ink-muted">
-          {programSummary(program)}. Poné tu celular y te mandamos un código por SMS: sin
+          {programSummary(program)}. Poné tu celular y te mandamos un código por mail: sin
           contraseña ni cuenta.
         </p>
       </div>
-      <PhoneVerification askName submitLabel="Ver mi tarjeta" />
+      <PhoneVerification submitLabel="Ver mi tarjeta" />
     </div>
   );
 }
