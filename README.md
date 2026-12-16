@@ -145,6 +145,11 @@ números y el snapshot no choquen.
   dos turnos con beneficio activos (`appointments_one_active_free_per_customer` y
   `appointments_one_active_discount_per_customer`). El turno gratis no pide seña y nace `confirmado`; el turno con
   descuento guarda `discount_percent` y sigue pidiendo la seña (el descuento se aplica sobre el total).
+- **Precio y seña:** cada servicio tiene precio y `deposit_percent` (seña como % del precio). Al reservar:
+  precio → descuento del beneficio → seña = % del precio con descuento (`modules/booking/pricing.ts`, el mismo
+  cálculo en el cliente y en el servidor, que es el que cobra). Si `booking_allow_full_payment` está activo, el
+  cliente puede pagar el corte completo; en ese caso `appointments.deposit_ars` guarda el total y cuenta como seña
+  (no se cancela, se reprograma).
 - **Cartel de condiciones:** antes de pagar la seña o de confirmar un turno con beneficio, el cliente tiene que
   aceptar las condiciones (`booking/components/terms-sheet.tsx`); el servidor exige `termsAccepted`.
 - **Timer del corte (agenda):** `confirmado → en_curso` guarda `started_at`; `Finalizar` guarda `finished_at` y, en

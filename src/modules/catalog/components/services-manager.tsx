@@ -51,7 +51,7 @@ export function ServicesManager({ services }: { services: ServiceRow[] }) {
                   {s.countsForLoyalty ? <Badge tone="confirmed">Suma para el corte gratis</Badge> : null}
                 </div>
                 <p className="text-body text-ink-muted" data-numeric>
-                  {formatDuration(s.durationMin)} · {formatArs(s.priceArs)} · seña {s.depositArs ? formatArs(s.depositArs) : "sin seña"}
+                  {formatDuration(s.durationMin)} · {formatArs(s.priceArs)} · {s.depositPercent ? `seña ${s.depositPercent}%` : "sin seña"}
                 </p>
                 {s.description ? <p className="text-caption text-ink-muted">{s.description}</p> : null}
               </div>
@@ -137,10 +137,22 @@ function ServiceForm({ service, onDone }: { service: ServiceRow | null; onDone: 
             <Input name="priceArs" type="number" inputMode="numeric" min={0} step={500} defaultValue={service?.priceArs} required className="pl-7" />
           </div>
         </Field>
-        <Field label="Seña" error={e.depositArs} hint="0 = sin seña">
+        <Field label="Seña" error={e.depositPercent} hint="% del precio final. 0 = sin seña.">
           <div className="relative">
-            <MoneyPrefix />
-            <Input name="depositArs" type="number" inputMode="numeric" min={0} step={500} defaultValue={service?.depositArs ?? 0} required className="pl-7" />
+            <Input
+              name="depositPercent"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={100}
+              step={5}
+              defaultValue={service?.depositPercent ?? 30}
+              required
+              className="pr-8"
+            />
+            <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-body text-ink-muted">
+              %
+            </span>
           </div>
         </Field>
       </div>

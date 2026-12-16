@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { auditLog, barberServices, barbers, scheduleExceptions, schedules, services } from "@/lib/db/schema";
 import { setSetting, type SettingKey } from "@/lib/settings";
 import { type ActionState, failure, invalid, pgCode, success } from "./action-state";
-import { barberSchema, exceptionSchema, idSchema, serviceSchema, weeklyScheduleSchema } from "./schemas";
+import { barberSchema, exceptionSchema, formBoolean, idSchema, serviceSchema, weeklyScheduleSchema } from "./schemas";
 
 function revalidateCatalog() {
   revalidatePath("/admin/servicios");
@@ -208,6 +208,7 @@ const editableSettings = z.object({
   booking_min_notice_minutes: minutes(0, 2880),
   booking_window_days: z.coerce.number().int("Usá días enteros.").min(1, "Mínimo 1 día.").max(120, "Máximo 120 días."),
   booking_reschedule_notice_minutes: minutes(0, 2880),
+  booking_allow_full_payment: formBoolean,
   loyalty_cuts_required: z.coerce.number().int("Usá un número entero.").min(3, "Mínimo 3 cortes.").max(12, "Máximo 12 cortes."),
   loyalty_reward: z.enum(["corte_gratis", "descuento"], { error: "Elegí el beneficio." }),
   loyalty_discount_percent: z.coerce.number().int("Usá un número entero.").min(5, "Mínimo 5%.").max(90, "Máximo 90%."),

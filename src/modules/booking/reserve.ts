@@ -9,6 +9,7 @@ import { canRedeemFree, getLoyaltyProgram, rewardLabel } from "@/modules/loyalty
 import type { CustomerSession } from "@/modules/otp";
 import { createPreference } from "@/modules/payments";
 import { getAppointmentDetails } from "./details";
+import { canPayInFull, quote, type PaymentMode } from "./pricing";
 import { notifyCancelled, notifyConfirmed } from "./notify";
 import { expireStaleHolds, getAvailability, getBookingCatalog, hasActiveRewardAppointment } from "./queries";
 import { toLocalDate } from "./time";
@@ -37,7 +38,7 @@ function isUniqueError(error: unknown, constraint: string): boolean {
  */
 export async function createBooking(
   customer: CustomerSession,
-  input: { serviceId: string; barberId: string | null; startsAt: Date; useReward: boolean },
+  input: { serviceId: string; barberId: string | null; startsAt: Date; useReward: boolean; paymentMode: PaymentMode },
 ): Promise<BookingResult> {
   if (!customer.name) return { ok: false, error: "Contanos tu nombre para seguir.", code: "needs_name" };
 
@@ -69,10 +70,11 @@ export async function createBooking(
   }
   const isFree = input.useReward && program.reward === "corte_gratis";
   const discountPercent = input.useReward && program.reward === "descuento" ? program.discountPercent : 0;
-  const totalArs = Math.round((service.priceArs * (100 - discountPercent)) / 100);
-  const depositArs = isFree ? 0 : Math.min(service.depositArs, totalArs);
-
   const settings = await getSettings();
+  // Precio → descuento del beneficio → seña (% del precio con descuento) o el total, si lo eligió.
+  const base = quote(service, { isFree, discountPercent, mode: "sena" });
+  const payInFull = input.paymentMode === "total" && canPayInFull(base, settings.booking_allow_full_payment);
+  const { chargeArs: depositArs, totalArs } = quote(service, { isFree, discountPercent, mode: payInFull ? "total" : "sena" });
   const needsDeposit = depositArs > 0;
   const id = randomUUID();
 
@@ -143,7 +145,14 @@ export async function createBooking(
     const pref = await createPreference({
       kind: "sena",
       appointmentId: id,
-      items: [{ id: service.id, title: `Seña · ${service.name}`, quantity: 1, unitPriceArs: depositArs }],
+      items: [
+        {
+          id: service.id,
+          title: depositArs === totalArs ? `${service.name} (pago completo)` : `Seña · ${service.name}`,
+          quantity: 1,
+          unitPriceArs: depositArs,
+        },
+      ],
       expiresAt: row.holdExpiresAt!,
       backUrls: { success: `${back}?pago=ok`, pending: `${back}?pago=ok`, failure: `${back}?pago=error` },
       payer: { name: customer.name },

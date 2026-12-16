@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input, Select } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import type { Settings } from "@/lib/settings";
 import { initialActionState } from "../action-state";
 import { saveSettings } from "../actions";
@@ -30,6 +31,7 @@ export function SettingsForm({ settings }: { settings: Settings }) {
   const num = { type: "number", inputMode: "numeric" as const };
   const [cuts, setCuts] = useState(settings.loyalty_cuts_required);
   const [reward, setReward] = useState(settings.loyalty_reward);
+  const [allowFull, setAllowFull] = useState(settings.booking_allow_full_payment);
 
   return (
     <form action={formAction} className="flex flex-col gap-8" noValidate>
@@ -59,6 +61,14 @@ export function SettingsForm({ settings }: { settings: Settings }) {
             defaultValue={settings.booking_reschedule_notice_minutes}
           />
         </Field>
+        <Switch
+          name="booking_allow_full_payment"
+          checked={allowFull}
+          onCheckedChange={setAllowFull}
+          label="Permitir pagar el corte completo"
+          description="Al reservar, el cliente elige entre dejar la seña o pagar todo. La seña de cada servicio se configura en Servicios."
+          className="sm:col-span-2"
+        />
       </Group>
 
       <Group

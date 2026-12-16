@@ -38,7 +38,7 @@ export async function notifyConfirmed(appointmentId: string) {
       sendSms({
         kind: "barbero_turno_nuevo",
         to: a.barberPhone,
-        body: `Turno nuevo: ${a.customerName ?? "Cliente"} (${formatArPhone(a.customerPhone)}), ${a.serviceName}, ${when}.${a.isFree ? " Corte gratis." : ""}${a.discountPercent > 0 ? ` ${a.discountPercent}% de descuento.` : ""}`,
+        body: `Turno nuevo: ${a.customerName ?? "Cliente"} (${formatArPhone(a.customerPhone)}), ${a.serviceName}, ${when}.${a.isFree ? " Corte gratis." : ""}${a.discountPercent > 0 ? ` ${a.discountPercent}% de descuento.` : ""}${paidInFull(a) ? " Pagó el total." : ""}`,
         dedupeKey: `barbero_turno_nuevo:${a.id}`,
         appointmentId: a.id,
       }),
@@ -113,4 +113,8 @@ export async function notifyRescheduled(appointmentId: string, previousStartsAt:
     );
   }
   await Promise.all(tasks);
+}
+
+function paidInFull(a: { isFree: boolean; depositArs: number; priceArs: number; discountPercent: number }) {
+  return !a.isFree && a.depositArs > 0 && a.depositArs >= Math.round((a.priceArs * (100 - a.discountPercent)) / 100);
 }
