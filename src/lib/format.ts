@@ -43,3 +43,15 @@ export function formatDuration(minutes: number) {
   const m = minutes % 60;
   return m ? `${h} h ${m} min` : `${h} h`;
 }
+
+/** "12 dic 2026" (historiales y listados) */
+export function formatShortDate(date: Date) {
+  const parts = new Intl.DateTimeFormat("es-AR", {
+    timeZone: BUSINESS_TIME_ZONE,
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).formatToParts(date);
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${get("day")} ${get("month").replace(".", "")} ${get("year")}`;
+}
