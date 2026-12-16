@@ -1,6 +1,6 @@
 /**
  * Carga inicial. Idempotente: se puede correr varias veces.
- *   pnpm db:seed          → cuenta admin (Luciano) + barbero Luciano Castro
+ *   pnpm db:seed          → cuentas admin (Luciano y, si está, la segunda) + barbero Luciano Castro
  *   pnpm db:seed --demo   → además servicios, horarios y productos de ejemplo (precios inventados)
  *
  * Usa su propio pool porque src/lib/db importa "server-only" (solo corre dentro de Next).
@@ -18,30 +18,55 @@ const demo = process.argv.includes("--demo");
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("Falta DATABASE_URL");
 
-const email = process.env.SEED_ADMIN_EMAIL;
-const password = process.env.SEED_ADMIN_PASSWORD;
-const name = process.env.SEED_ADMIN_NAME ?? "Luciano Castro";
-if (!email || !password) throw new Error("Definí SEED_ADMIN_EMAIL y SEED_ADMIN_PASSWORD en .env");
-if (password.length < 10) throw new Error("SEED_ADMIN_PASSWORD tiene que tener al menos 10 caracteres");
+/** Máximo de cuentas admin. Hoy: Luciano y Tomas. Cada uno cambia sus datos desde Panel → Mi cuenta. */
+const MAX_ADMINS = 2;
+
+type AdminSeed = { email: string; password: string; name: string };
+
+function readAdmin(prefix: string, fallbackName: string, required: boolean): AdminSeed | null {
+  const email = process.env[`${prefix}_EMAIL`]?.trim().toLowerCase();
+  const password = process.env[`${prefix}_PASSWORD`];
+  const name = process.env[`${prefix}_NAME`]?.trim() || fallbackName;
+  if (!email && !password) {
+    if (required) throw new Error(`Definí ${prefix}_EMAIL y ${prefix}_PASSWORD en .env`);
+    return null;
+  }
+  if (!email || !password) throw new Error(`Definí ${prefix}_EMAIL y ${prefix}_PASSWORD en .env (falta uno)`);
+  if (password.length < 10) throw new Error(`${prefix}_PASSWORD tiene que tener al menos 10 caracteres`);
+  return { email, password, name };
+}
+
+const owner = readAdmin("SEED_ADMIN", "Luciano Castro", true)!;
+const second = readAdmin("SEED_ADMIN2", "Tomas", false);
 
 const pool = new Pool({ connectionString: url });
 const db = drizzle(pool, { schema });
 
-async function seedAdmin() {
-  const existing = await db.query.adminUsers.findFirst({ where: eq(schema.adminUsers.email, email!) });
+/**
+ * Crea la cuenta si no existe. Si ya existe NO toca la contraseña: eso se cambia desde el panel.
+ * Nunca deja más de MAX_ADMINS cuentas admin.
+ */
+async function seedAdmin({ email, password, name }: AdminSeed) {
+  const existing = await db.query.adminUsers.findFirst({ where: eq(schema.adminUsers.email, email) });
   if (existing) {
-    console.log(`· Admin ${email} ya existe`);
+    console.log(`· Admin ${email} ya existe (la contraseña se cambia desde Panel → Mi cuenta)`);
     return existing.id;
+  }
+  const admins = await db.$count(schema.adminUsers, eq(schema.adminUsers.role, "admin"));
+  if (admins >= MAX_ADMINS) {
+    throw new Error(
+      `Ya hay ${admins} cuentas admin (máximo ${MAX_ADMINS}). Para cambiar el mail de una, entrá al panel → Mi cuenta.`,
+    );
   }
   const id = randomUUID();
   await db.transaction(async (tx) => {
-    await tx.insert(schema.adminUsers).values({ id, name, email: email!, emailVerified: true, role: "admin" });
+    await tx.insert(schema.adminUsers).values({ id, name, email, emailVerified: true, role: "admin" });
     await tx.insert(schema.adminAccounts).values({
       id: randomUUID(),
       accountId: id,
       providerId: "credential",
       userId: id,
-      password: await hashPassword(password!),
+      password: await hashPassword(password),
     });
   });
   console.log(`✓ Admin ${email} creado`);
@@ -97,7 +122,8 @@ async function seedDemo(barberId: string) {
 }
 
 async function main() {
-  const adminId = await seedAdmin();
+  const adminId = await seedAdmin(owner);
+  if (second) await seedAdmin(second);
   const barberId = await seedBarber(adminId);
   if (demo) await seedDemo(barberId);
 }

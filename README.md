@@ -235,7 +235,9 @@ Guía paso a paso de dónde sacar cada clave: `guias/credenciales.md` en los arc
 2. **Netlify:** Add new site → Import from GitHub → este repo, rama `main`. El build sale de `netlify.toml`.
    Cargar las variables de `.env.example` en Site configuration → Environment variables (`CRON_SECRET` con
    `openssl rand -hex 32`). `NEXT_PUBLIC_APP_URL` y `BETTER_AUTH_URL` = la URL del sitio.
-3. Correr `pnpm db:migrate` y `pnpm db:seed` apuntando a la base de producción (desde local).
+3. Correr `pnpm db:migrate` y `pnpm db:seed` apuntando a la base de producción (desde local). El seed crea
+   hasta 2 cuentas admin (`SEED_ADMIN_*` y `SEED_ADMIN2_*`) y no pisa contraseñas: cada uno cambia su nombre,
+   mail y contraseña desde Panel → Mi cuenta (`/admin/cuenta`).
 4. **Mercado Pago:** en Tus integraciones → Webhooks, URL `https://<sitio>/api/webhooks/mercadopago`, evento
    "Pagos", y copiar la clave secreta a `MP_WEBHOOK_SECRET`.
 5. **Mail:** con dominio propio, Resend (`RESEND_API_KEY`, 3000 mails/mes gratis, dominio verificado). Sin
