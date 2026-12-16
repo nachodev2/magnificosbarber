@@ -7,7 +7,8 @@ import { env } from "@/lib/env";
 import { orderItems, orders } from "@/lib/db/schema";
 import { getSettings } from "@/lib/settings";
 import { getCartProducts } from "./queries";
-import { createPreference, getCustomerSession } from "./deps";
+import { getCustomerSession } from "@/modules/otp";
+import { createPreference } from "@/modules/payments";
 import { OutOfStockError, releaseExpiredShopHolds, releaseOrderStock, reserveStock } from "./stock";
 
 const MAX_QTY = 10;
@@ -48,7 +49,7 @@ export async function startCheckout(input: CheckoutInput): Promise<CheckoutResul
   const { shop_hold_minutes } = await getSettings();
   await releaseExpiredShopHolds();
 
-  let order: { id: string; totalArs: number; holdExpiresAt: Date; items: { name: string; priceArs: number; qty: number }[] };
+  let order: { id: string; totalArs: number; holdExpiresAt: Date; items: { id: string; name: string; priceArs: number; qty: number }[] };
   try {
     order = await db.transaction(async (tx) => {
       const reserved = await reserveStock(tx, lines);
@@ -81,9 +82,9 @@ export async function startCheckout(input: CheckoutInput): Promise<CheckoutResul
     const pref = await createPreference({
       kind: "tienda",
       orderId: order.id,
-      externalReference: `tienda:${order.id}`,
       expiresAt: order.holdExpiresAt,
-      items: order.items.map((i) => ({ title: i.name, quantity: i.qty, unitPriceArs: i.priceArs })),
+      items: order.items.map((i) => ({ id: i.id, title: i.name, quantity: i.qty, unitPriceArs: i.priceArs })),
+      payer: session.name ? { name: session.name } : undefined,
       backUrls: { success: `${back}?estado=ok`, pending: `${back}?estado=pendiente`, failure: `${back}?estado=error` },
     });
     return { ok: true, orderId: order.id, url: pref.initPoint };

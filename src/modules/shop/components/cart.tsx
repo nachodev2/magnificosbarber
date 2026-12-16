@@ -12,7 +12,7 @@ import { fadeUp, transition } from "@/lib/motion";
 import { refreshCart, startCheckout } from "../checkout";
 import { DELIVERY_UI, type OrderDelivery } from "../status";
 import { cart, cartTotals, MAX_QTY, useCart, type CartItem } from "./cart-store";
-import { PhoneVerification } from "./phone-verification";
+import { PhoneVerification } from "@/modules/otp/components/phone-verification";
 import { ProductThumb } from "./product-thumb";
 
 const CartUiContext = createContext<{ open: () => void } | null>(null);
