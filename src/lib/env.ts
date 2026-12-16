@@ -26,6 +26,9 @@ const schema = z.object({
   TWILIO_VERIFY_SERVICE_SID: z.string().optional(),
   TWILIO_MESSAGING_SERVICE_SID: z.string().optional(),
 
+  // Vercel Blob: fotos de productos de la tienda
+  BLOB_READ_WRITE_TOKEN: z.string().optional(),
+
   // Vercel Cron: protege /api/cron/*
   CRON_SECRET: z.string().optional(),
 });

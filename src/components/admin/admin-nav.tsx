@@ -16,7 +16,20 @@ function isActive(pathname: string, href: string) {
  * Escritorio: barra lateral. El indicador usa layoutId (spring corto, solo transform).
  */
 export function AdminNav({ orientation }: { orientation: "horizontal" | "vertical" }) {
-  const pathname = usePathname();
+  return <AdminNavList orientation={orientation} pathname={usePathname()} />;
+}
+
+/**
+ * Lista sin hooks. Sin `pathname` no marca ninguna sección: sirve de fallback del
+ * <Suspense> en rutas con parámetros dinámicos, donde usePathname no se puede prerenderizar.
+ */
+export function AdminNavList({
+  orientation,
+  pathname,
+}: {
+  orientation: "horizontal" | "vertical";
+  pathname: string | null;
+}) {
   const vertical = orientation === "vertical";
 
   return (
@@ -29,7 +42,7 @@ export function AdminNav({ orientation }: { orientation: "horizontal" | "vertica
         )}
       >
         {ADMIN_NAV.map(({ href, label, icon: Icon }) => {
-          const active = isActive(pathname, href);
+          const active = pathname !== null && isActive(pathname, href);
           return (
             <li key={href} className="relative snap-start">
               <Link
