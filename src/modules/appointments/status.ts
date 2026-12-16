@@ -22,7 +22,8 @@ export const APPOINTMENT_TRANSITIONS: Record<AppointmentStatus, readonly Appoint
   finalizado: [],
   cancelado: [],
   ausente: [],
-  vencido: [],
+  // Solo si la seña se acredita tarde y el horario sigue libre (webhook de booking).
+  vencido: ["confirmado"],
 };
 
 export function canTransition(from: AppointmentStatus, to: AppointmentStatus) {

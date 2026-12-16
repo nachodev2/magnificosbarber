@@ -1,15 +1,63 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/layout/coming-soon";
+import { io } from "next/cache";
+import Link from "next/link";
+import { Suspense } from "react";
+import { Logo } from "@/components/brand/logo";
+import { Skeleton } from "@/components/ui";
+import { getSettings } from "@/lib/settings";
+import { BookingFlow } from "@/modules/booking/components/booking-flow";
+import { canRedeemFreeCut, getBookingCatalog, hasActiveFreeAppointment } from "@/modules/booking/queries";
+import { getCustomerSession } from "@/modules/otp";
 
-export const metadata: Metadata = { title: "Sacar turno" };
+export const metadata: Metadata = {
+  title: "Sacar turno",
+  description: "Elegí servicio, día y horario en Magníficos Barber.",
+};
 
-// Módulo: booking. Reemplazar este placeholder.
 export default function ReservarPage() {
   return (
-    <ComingSoon
-      overline="Reservas"
-      title="Elegí tu turno"
-      description="Servicio, día y horario. Estamos terminando esta pantalla."
+    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-6 px-4 pt-6 sm:px-6 sm:pt-10">
+      <Link
+        href="/"
+        aria-label="Magníficos Barber, ir al inicio"
+        className="w-fit rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
+      >
+        <Logo variant="wordmark" title="" className="h-5 w-auto text-primary" />
+      </Link>
+      <Suspense fallback={<BookingSkeleton />}>
+        <BookingLoader />
+      </Suspense>
+    </main>
+  );
+}
+
+async function BookingLoader() {
+  await io(); // lee la base y la hora actual: queda fuera del shell estático
+  const [catalog, customer, settings] = await Promise.all([getBookingCatalog(), getCustomerSession(), getSettings()]);
+  const freeEligible = customer
+    ? (await canRedeemFreeCut(customer.customerId)) && !(await hasActiveFreeAppointment(customer.customerId))
+    : false;
+  return (
+    <BookingFlow
+      services={catalog.services}
+      barbers={catalog.barbers}
+      initialCustomer={customer}
+      freeEligible={freeEligible}
+      windowDays={Math.min(settings.booking_window_days, 31)}
     />
+  );
+}
+
+function BookingSkeleton() {
+  return (
+    <div className="flex flex-col gap-8" aria-busy="true" aria-label="Cargando">
+      <Skeleton className="h-11" />
+      <Skeleton className="h-10 w-2/3" />
+      <div className="flex flex-col gap-3">
+        <Skeleton className="h-18" />
+        <Skeleton className="h-18" />
+        <Skeleton className="h-18" />
+      </div>
+    </div>
   );
 }

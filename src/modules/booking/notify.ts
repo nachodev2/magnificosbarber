@@ -1,0 +1,76 @@
+import "server-only";
+import { env } from "@/lib/env";
+import { formatArPhone } from "@/lib/phone";
+import { formatTime } from "@/lib/format";
+import { sendSms } from "@/modules/notifications";
+import { getAppointmentDetails } from "./details";
+import { dayText } from "./display";
+import { manageUrl } from "./token";
+
+const BRAND = "Magníficos Barber";
+
+/** SMS de turno confirmado al cliente y de turno nuevo al barbero. Deduplicados por turno. */
+export async function notifyConfirmed(appointmentId: string) {
+  const a = await getAppointmentDetails({ id: appointmentId });
+  if (!a || a.status !== "confirmado") return;
+  const when = `el ${dayText(a.startsAt)} a las ${formatTime(a.startsAt)}`;
+
+  const customerBody = [
+    `${BRAND}: tu turno de ${a.serviceName} quedó confirmado para ${when} con ${a.barberName}.`,
+    a.isFree ? "Es tu corte gratis: si faltás sin cancelar, lo perdés." : null,
+    `Para verlo o cancelarlo: ${manageUrl(a.id, true)}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const tasks = [
+    sendSms({
+      kind: "turno_confirmado",
+      to: a.customerPhone,
+      body: customerBody,
+      dedupeKey: `turno_confirmado:${a.id}`,
+      appointmentId: a.id,
+    }),
+  ];
+  if (a.barberPhone) {
+    tasks.push(
+      sendSms({
+        kind: "barbero_turno_nuevo",
+        to: a.barberPhone,
+        body: `Turno nuevo: ${a.customerName ?? "Cliente"} (${formatArPhone(a.customerPhone)}), ${a.serviceName}, ${when}.${a.isFree ? " Corte gratis." : ""}`,
+        dedupeKey: `barbero_turno_nuevo:${a.id}`,
+        appointmentId: a.id,
+      }),
+    );
+  }
+  await Promise.all(tasks);
+}
+
+/** SMS de cancelación al cliente y al barbero. */
+export async function notifyCancelled(appointmentId: string) {
+  const a = await getAppointmentDetails({ id: appointmentId });
+  if (!a || a.status !== "cancelado") return;
+  const when = `el ${dayText(a.startsAt)} a las ${formatTime(a.startsAt)}`;
+
+  const tasks = [
+    sendSms({
+      kind: "turno_cancelado",
+      to: a.customerPhone,
+      body: `${BRAND}: cancelaste tu turno de ${a.serviceName} del ${when.replace(/^el /, "")}. Cuando quieras, sacá otro en ${env.NEXT_PUBLIC_APP_URL}/reservar`,
+      dedupeKey: `turno_cancelado:${a.id}`,
+      appointmentId: a.id,
+    }),
+  ];
+  if (a.barberPhone) {
+    tasks.push(
+      sendSms({
+        kind: "barbero_turno_cancelado",
+        to: a.barberPhone,
+        body: `Turno cancelado: ${a.customerName ?? "Cliente"}, ${a.serviceName}, ${when}. El horario quedó libre.`,
+        dedupeKey: `barbero_turno_cancelado:${a.id}`,
+        appointmentId: a.id,
+      }),
+    );
+  }
+  await Promise.all(tasks);
+}
