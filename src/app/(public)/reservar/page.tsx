@@ -6,7 +6,8 @@ import { Logo } from "@/components/brand/logo";
 import { Skeleton } from "@/components/ui";
 import { getSettings } from "@/lib/settings";
 import { BookingFlow } from "@/modules/booking/components/booking-flow";
-import { canRedeemFreeCut, getBookingCatalog, hasActiveFreeAppointment } from "@/modules/booking/queries";
+import { getBookingCatalog, hasActiveFreeAppointment } from "@/modules/booking/queries";
+import { canRedeemFree } from "@/modules/loyalty";
 import { getCustomerSession } from "@/modules/otp";
 
 export const metadata: Metadata = {
@@ -35,7 +36,7 @@ async function BookingLoader() {
   await io(); // lee la base y la hora actual: queda fuera del shell estático
   const [catalog, customer, settings] = await Promise.all([getBookingCatalog(), getCustomerSession(), getSettings()]);
   const freeEligible = customer
-    ? (await canRedeemFreeCut(customer.customerId)) && !(await hasActiveFreeAppointment(customer.customerId))
+    ? (await canRedeemFree(customer.customerId)) && !(await hasActiveFreeAppointment(customer.customerId))
     : false;
   return (
     <BookingFlow
