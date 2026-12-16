@@ -42,7 +42,7 @@ Las variables están documentadas en [`.env.example`](.env.example) y se validan
 ```
 src/
 ├─ app/
-│  ├─ (public)/            sitio del cliente: inicio, /reservar, /tarjeta, /tienda, /turno/[token]
+│  ├─ (public)/            sitio del cliente: inicio, /reservar, /tarjeta (+ /tarjeta/[token] link privado), /tienda, /turno/[token]
 │  ├─ admin/login/         login del panel
 │  ├─ admin/(panel)/       panel: agenda, clientes, servicios, horarios, barberos, tienda, estadísticas, ajustes
 │  ├─ api/auth/[...all]/   Better Auth
@@ -115,7 +115,9 @@ números y el snapshot no choquen.
 - **Estados del turno:** `pendiente_pago → confirmado → en_curso → finalizado | cancelado | ausente`, más
   `vencido` (no pagó la seña a tiempo). Las transiciones válidas están en `modules/appointments/status.ts`.
 - **Corte gratis:** saldo = `SUM(delta)` de `loyalty_entries`. `corte` +1 solo al finalizar un servicio
-  que suma; `canje` −7 al finalizar el turno gratis; `perdida_ausencia` deja el saldo en 0. El índice
+  que suma; `canje` −7 al finalizar el turno gratis; `perdida_ausencia` −7 si no vino al turno gratis (pierde el
+  gratis, no los sellos de más). Todo pasa por `modules/loyalty` (`recordFinishedAppointment`, `recordNoShow`,
+  `adjustStamps`/`setStamps`): nadie escribe `loyalty_entries` directo. El índice
   único `(appointment_id, kind)` hace que finalizar dos veces no sume dos veces. Un cliente no puede tener
   dos turnos gratis activos (`appointments_one_active_free_per_customer`). El turno gratis no pide seña y
   nace `confirmado`.
