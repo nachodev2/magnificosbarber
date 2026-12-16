@@ -30,6 +30,10 @@ export const auth = betterAuth({
     modelName: "adminSessions",
     expiresIn: 60 * 60 * 24 * 30, // 30 días: Luciano entra desde el celu y no quiere loguearse seguido
     updateAge: 60 * 60 * 24,
+    // La sesión viaja firmada en una cookie y se revalida contra la base cada 5 min, en vez de
+    // consultar la base en cada página del panel. Un cierre de sesión desde otro dispositivo
+    // tarda hasta 5 min en aplicarse acá.
+    cookieCache: { enabled: true, maxAge: 5 * 60 },
   },
   account: { modelName: "adminAccounts" },
   verification: { modelName: "adminVerifications" },

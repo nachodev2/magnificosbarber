@@ -42,7 +42,10 @@ export function DayAgenda({
   showBarber: boolean;
 }) {
   const router = useRouter();
-  const now = useNow(1000);
+  // La lista se recalcula cada 15 s (pregunta del corte, turno siguiente). El cronómetro del
+  // corte en curso tiene su propio reloj de 1 s (<Elapsed>): así no se re-renderiza toda la
+  // agenda con sus animaciones cada segundo.
+  const now = useNow(15_000);
   const { run, pendingKey, notice, clearNotice } = useRowAction();
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [moving, setMoving] = useState<AgendaItem | null>(null);
@@ -268,7 +271,7 @@ function AppointmentRow({
             <div className="mr-auto flex flex-col sm:mr-2 sm:items-end">
               <span className="text-overline text-on-primary/70">En curso</span>
               <span className="text-display-m leading-none" data-numeric aria-live="off">
-                {now == null ? "–:––" : formatElapsed(now - Date.parse(item.startedAt))}
+                <Elapsed since={item.startedAt} />
               </span>
             </div>
             <Button
@@ -365,4 +368,10 @@ function ConfirmSheet({
       </div>
     </Sheet>
   );
+}
+
+/** Cronómetro del corte en curso: es lo único que se actualiza cada segundo. */
+function Elapsed({ since }: { since: string }) {
+  const now = useNow(1000);
+  return <>{now == null ? "–:––" : formatElapsed(now - Date.parse(since))}</>;
 }

@@ -18,8 +18,15 @@ const pool =
   new Pool({
     connectionString: env.DATABASE_URL,
     max: env.NODE_ENV === "production" ? 5 : 10,
-    idleTimeoutMillis: 5_000,
+    // Abrir una conexión nueva a Neon cuesta varios viajes de ida y vuelta (TCP + TLS + login):
+    // se reusa la conexión entre clics cercanos en vez de cerrarla a los 5 s.
+    idleTimeoutMillis: 60_000,
+    keepAlive: true,
   });
+
+// Una conexión ociosa que se corta (Neon la cierra o la función se congela) no tiene que tirar el proceso:
+// el pool la descarta y abre otra en la próxima consulta.
+pool.on("error", (error) => console.error("[db] conexión ociosa cerrada", error.message));
 
 if (env.NODE_ENV !== "production") globalForDb.pgPool = pool;
 attachDatabasePool(pool);

@@ -43,6 +43,8 @@ export async function updateProfile(_prev: ActionState, formData: FormData): Pro
     .set({ name, email, emailVerified: true, updatedAt: new Date() })
     .where(eq(schema.adminUsers.id, user.id));
 
+  // La sesión está cacheada en una cookie (5 min): se refresca para que el nombre nuevo se vea ya.
+  await auth.api.getSession({ headers: await headers(), query: { disableCookieCache: true } });
   revalidatePath("/admin", "layout");
   return success(email === user.email ? "Datos guardados." : `Listo. Desde ahora entrás con ${email}.`);
 }
