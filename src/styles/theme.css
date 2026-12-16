@@ -1,0 +1,91 @@
+/*
+ * Puente tokens → Tailwind v4. Clases disponibles: bg-surface, text-ink, border-line-strong,
+ * bg-primary text-on-primary, text-danger, rounded-md, shadow-raise, font-display, text-title,
+ * ease-out-strong, duration-base, etc.
+ *
+ * Espaciado: la escala de Tailwind ya es de 4 px (p-1 = 4px). Equivalencias con el design system:
+ * space-1=1 · space-2=2 · space-3=3 · space-4=4 · space-5=6 · space-6=8 · space-7=12 · space-8=16
+ */
+@theme inline {
+  --color-*: initial;
+  --color-surface: var(--mb-surface);
+  --color-surface-raised: var(--mb-surface-raised);
+  --color-surface-sunken: var(--mb-surface-sunken);
+  --color-line: var(--mb-line);
+  --color-line-strong: var(--mb-line-strong);
+  --color-ink: var(--mb-ink);
+  --color-ink-muted: var(--mb-ink-muted);
+  --color-primary: var(--mb-primary);
+  --color-on-primary: var(--mb-on-primary);
+  --color-primary-soft: var(--mb-primary-soft);
+  --color-danger: var(--mb-danger);
+  --color-danger-soft: var(--mb-danger-soft);
+  --color-focus: var(--mb-focus);
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --font-display: var(--font-big-shoulders), "Arial Narrow", sans-serif;
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 8px;
+  --radius-full: 999px;
+
+  --shadow-raise: var(--mb-shadow-raise);
+
+  --ease-out-strong: var(--mb-ease-out);
+  --ease-in-out-strong: var(--mb-ease-in-out);
+  --ease-drawer: var(--mb-ease-drawer);
+}
+
+/* Escala tipográfica del design system. Los display van en mayúsculas. */
+@utility text-display-xl {
+  font-family: var(--font-display);
+  font-size: clamp(3rem, 2rem + 6vw, 4.5rem);
+  line-height: 0.89;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+@utility text-display-l {
+  font-family: var(--font-display);
+  font-size: clamp(2.25rem, 1.75rem + 2.5vw, 2.75rem);
+  line-height: 0.91;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+@utility text-display-m {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+@utility text-title {
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+}
+@utility text-body {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 400;
+}
+@utility text-label {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+}
+@utility text-caption {
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  font-weight: 400;
+}
+@utility text-overline {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}

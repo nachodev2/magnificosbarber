@@ -1,0 +1,62 @@
+/*
+ * Tokens de Magníficos Barber. Fuente: design system (claude.ai/artifact/53HFGcJqFWKUv8RF3RMXUN),
+ * project/tokens.json v3. La identidad NO está aprobada por el cliente: si cambia, se cambia
+ * solo este archivo. Nunca escribas un color hex en un componente.
+ *
+ * Temas: "hueso" (por defecto, público) y "bordo" (oscuro). Se eligen con data-theme en <html>
+ * o en cualquier contenedor.
+ */
+
+:root,
+[data-theme="hueso"] {
+  color-scheme: light;
+  --mb-surface: #efe9e1;
+  --mb-surface-raised: #f7f3ee;
+  --mb-surface-sunken: #e4ddd5;
+  --mb-line: #ddd4cb;
+  --mb-line-strong: #8a8079;
+  --mb-ink: #141414;
+  --mb-ink-muted: #5e5752;
+  --mb-primary: #3b0f15;
+  --mb-on-primary: #efe9e1;
+  --mb-primary-soft: #eadcdb;
+  --mb-danger: #a3343f;
+  --mb-danger-soft: #f4dfe0;
+  --mb-focus: #3b0f15;
+  --mb-shadow-raise: 0 1px 2px rgba(20, 20, 20, 0.06), 0 8px 24px rgba(59, 15, 21, 0.1);
+  --mb-backdrop: rgba(20, 20, 20, 0.45);
+}
+
+[data-theme="bordo"] {
+  color-scheme: dark;
+  --mb-surface: #160b0e;
+  --mb-surface-raised: #22131a;
+  --mb-surface-sunken: #1f1216;
+  --mb-line: #3a262b;
+  --mb-line-strong: #7a6468;
+  --mb-ink: #efe9e1;
+  --mb-ink-muted: #b3a7a3;
+  --mb-primary: #efe9e1;
+  --mb-on-primary: #3b0f15;
+  --mb-primary-soft: #3b0f15;
+  --mb-danger: #f07a82;
+  --mb-danger-soft: #3d1418;
+  --mb-focus: #efe9e1;
+  --mb-shadow-raise: 0 0 0 1px rgba(239, 233, 225, 0.06), 0 8px 24px rgba(0, 0, 0, 0.5);
+  --mb-backdrop: rgba(0, 0, 0, 0.6);
+}
+
+:root {
+  /*
+   * Movimiento (Emil Kowalski): nada lineal. Entradas 150–300 ms con ease-out fuerte,
+   * salidas más cortas que las entradas. Animar solo transform y opacity.
+   * Espejo en JS: src/lib/motion.ts
+   */
+  --mb-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --mb-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --mb-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --mb-duration-press: 120ms;
+  --mb-duration-fast: 160ms;
+  --mb-duration-base: 220ms;
+  --mb-duration-slow: 300ms;
+}
