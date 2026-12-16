@@ -3,7 +3,9 @@
 import { z } from "zod";
 import { getCustomerSession } from "@/modules/otp";
 import { getAvailability, getBookingCatalog } from "./queries";
+import { getAppointmentDetails } from "./details";
 import { cancelByToken, createBooking, type BookingResult } from "./reserve";
+import { getRescheduleAvailability, rescheduleAppointment } from "./reschedule";
 import { isLocalDate } from "./time";
 
 const localDate = z.string().refine(isLocalDate, "Fecha inválida");
@@ -58,4 +60,35 @@ export async function cancelBookingAction(input: z.input<typeof cancelSchema>) {
   const parsed = cancelSchema.safeParse(input);
   if (!parsed.success) return { ok: false as const, error: "Link inválido." };
   return cancelByToken(parsed.data.token);
+}
+
+const tokenSchema = z.string().min(20).max(100);
+
+const rescheduleOptionsSchema = z.object({ token: tokenSchema, from: localDate, days: z.number().int().min(1).max(31) });
+
+/** Horarios a los que el cliente puede mover su turno (mismo barbero y duración). */
+export async function getRescheduleOptionsAction(input: z.input<typeof rescheduleOptionsSchema>): Promise<DayDTO[]> {
+  const parsed = rescheduleOptionsSchema.safeParse(input);
+  if (!parsed.success) return [];
+  const a = await getAppointmentDetails({ token: parsed.data.token });
+  if (!a) return [];
+  const days = await getRescheduleAvailability(a, { from: parsed.data.from, days: parsed.data.days, actor: "cliente" });
+  return days.map((d) => ({
+    date: d.date,
+    slots: d.slots.map((s) => ({ startsAt: s.startsAt.toISOString(), barberIds: s.barberIds })),
+  }));
+}
+
+const rescheduleSchema = z.object({ token: tokenSchema, startsAt: z.iso.datetime() });
+
+export async function rescheduleByTokenAction(input: z.input<typeof rescheduleSchema>) {
+  const parsed = rescheduleSchema.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: "Revisá el horario elegido." };
+  try {
+    const res = await rescheduleAppointment({ token: parsed.data.token }, new Date(parsed.data.startsAt), { kind: "cliente" });
+    return res.ok ? { ok: true as const } : { ok: false as const, error: res.error, code: res.code };
+  } catch (error) {
+    console.error("[booking] error reprogramando", error);
+    return { ok: false as const, error: "Algo falló al reprogramar. Probá de nuevo." };
+  }
 }

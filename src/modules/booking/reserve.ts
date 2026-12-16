@@ -12,6 +12,7 @@ import { getAppointmentDetails } from "./details";
 import { notifyCancelled, notifyConfirmed } from "./notify";
 import { expireStaleHolds, getAvailability, getBookingCatalog, hasActiveFreeAppointment } from "./queries";
 import { toLocalDate } from "./time";
+import { canCancel, hasPaidDeposit } from "./rules";
 import { hashToken, manageToken, manageUrl } from "./token";
 
 export type BookingResult =
@@ -149,14 +150,19 @@ export async function createBooking(
 }
 
 /**
- * El cliente cancela desde su link. Pierde la seña (no hay reembolsos automáticos).
- * Un turno gratis cancelado no gasta los sellos: el canje se registra recién al finalizar.
+ * El cliente cancela desde su link. Solo turnos sin seña pagada (ver rules.ts): un turno
+ * señado se reprograma. Un turno gratis cancelado no gasta los sellos: el canje se registra
+ * recién al finalizar.
  */
 export async function cancelByToken(token: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const a = await getAppointmentDetails({ token });
   if (!a) return { ok: false, error: "No encontramos ese turno." };
-  if (!canTransition(a.status, "cancelado")) return { ok: false, error: "Este turno ya no se puede cancelar." };
-  if (a.startsAt <= new Date()) return { ok: false, error: "El turno ya empezó, no se puede cancelar." };
+  if (hasPaidDeposit(a)) {
+    return { ok: false, error: "Los turnos con seña no se cancelan: podés reprogramarlo para otro día." };
+  }
+  if (!canCancel(a) || !canTransition(a.status, "cancelado")) {
+    return { ok: false, error: "Este turno ya no se puede cancelar." };
+  }
 
   const [updated] = await db
     .update(appointments)

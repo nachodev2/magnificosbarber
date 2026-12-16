@@ -22,6 +22,8 @@ export const notificationKind = pgEnum("notification_kind", [
   "barbero_turno_nuevo",
   "barbero_turno_cancelado",
   "barbero_pedido_nuevo",
+  "turno_reprogramado",
+  "barbero_turno_reprogramado",
 ]);
 
 export const notificationStatus = pgEnum("notification_status", ["pendiente", "enviado", "fallido"]);

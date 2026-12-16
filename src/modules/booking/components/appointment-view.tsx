@@ -10,7 +10,9 @@ import { formatArs, formatDuration, formatTime } from "@/lib/format";
 import { fadeUp, stagger } from "@/lib/motion";
 import { APPOINTMENT_STATUS_UI, type AppointmentStatus } from "@/modules/appointments/status";
 import { cancelBookingAction } from "../actions";
-import { whenTitle } from "../display";
+import { whenText, whenTitle } from "../display";
+import { canCancel as canCancelRule, canReschedule, hasPaidDeposit } from "../rules";
+import { RescheduleSheet } from "./reschedule-sheet";
 
 type AppointmentDTO = {
   status: AppointmentStatus;
@@ -45,23 +47,29 @@ export function AppointmentView({
   payUrl,
   paymentReturn,
   address,
+  rescheduleNoticeMinutes,
 }: {
   token: string;
   appointment: AppointmentDTO;
   payUrl: string | null;
   paymentReturn: "ok" | "error" | null;
   address: string | null;
+  rescheduleNoticeMinutes: number;
 }) {
   const router = useRouter();
   const [polls, setPolls] = useState(0);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [rescheduleOpen, setRescheduleOpen] = useState(false);
+  const [moved, setMoved] = useState<string | null>(null);
   const [cancelling, startCancel] = useTransition();
 
   const holdActive = a.status === "pendiente_pago" && a.holdExpiresAt !== null && new Date(a.holdExpiresAt) > new Date();
   const waitingPayment = a.status === "pendiente_pago" && paymentReturn === "ok" && polls < POLL_MAX;
   const isFuture = new Date(a.startsAt) > new Date();
-  const canCancel = (a.status === "confirmado" || a.status === "pendiente_pago") && isFuture;
+  const paid = hasPaidDeposit(a);
+  const canCancel = canCancelRule(a);
+  const canMove = canReschedule(a, rescheduleNoticeMinutes);
 
   // Volviendo de Mercado Pago, el webhook puede tardar unos segundos: se refresca solo.
   useEffect(() => {
@@ -102,6 +110,12 @@ export function AppointmentView({
           </p>
         ) : null}
       </motion.header>
+
+      {moved ? (
+        <motion.p variants={fadeUp} initial="hidden" animate="show" role="status" className="rounded-lg bg-primary-soft p-4 text-body text-ink">
+          Listo, tu turno ahora es {moved}. Te mandamos la confirmación por SMS.
+        </motion.p>
+      ) : null}
 
       {waitingPayment ? (
         <motion.p variants={fadeUp} role="status" className="flex items-center gap-3 rounded-lg bg-surface-sunken p-4 text-body text-ink">
@@ -178,16 +192,42 @@ export function AppointmentView({
           </Link>
         ) : null}
 
+        {canMove ? (
+          <Button variant="secondary" block onClick={() => setRescheduleOpen(true)}>
+            Reprogramar
+          </Button>
+        ) : null}
+
+        {paid && a.status === "confirmado" && isFuture ? (
+          <p className="text-caption text-ink-muted">
+            {canMove
+              ? "Los turnos con seña no se cancelan: si no podés venir, movelo a otro día y la seña sigue valiendo."
+              : "Falta poco para tu turno. Si no podés venir, escribile al barbero."}
+          </p>
+        ) : null}
+
         {canCancel && !waitingPayment ? (
           <button
             type="button"
             onClick={() => setCancelOpen(true)}
             className="h-11 w-full rounded-md text-label text-danger transition-[transform,background-color] duration-[var(--mb-duration-fast)] ease-out-strong hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus active:scale-[0.97]"
           >
-            Cancelar turno
+            {a.status === "pendiente_pago" ? "No quiero este turno" : "Cancelar turno"}
           </button>
         ) : null}
       </motion.div>
+
+      <RescheduleSheet
+        open={rescheduleOpen}
+        onOpenChange={setRescheduleOpen}
+        token={token}
+        currentStartsAt={a.startsAt}
+        onDone={(startsAt) => {
+          setRescheduleOpen(false);
+          setMoved(whenText(startsAt));
+          router.refresh();
+        }}
+      />
 
       <Sheet
         open={cancelOpen}
@@ -198,8 +238,8 @@ export function AppointmentView({
         <p className="text-body text-ink">
           {a.isFree
             ? "Tu corte gratis queda guardado para la próxima."
-            : a.status === "confirmado" && a.depositArs > 0
-              ? `La seña de ${formatArs(a.depositArs)} no se devuelve. El horario queda libre para otra persona.`
+            : a.status === "pendiente_pago"
+              ? "Todavía no pagaste la seña: el horario queda libre para otra persona."
               : "El horario queda libre para otra persona."}
         </p>
         {cancelError ? (

@@ -99,6 +99,12 @@ export function LoyaltyCardView({ card, footer }: { card: LoyaltyCardData; foote
                   {nextAppointment.status === "pendiente_pago" ? <Badge tone="pending">Falta la seña</Badge> : null}
                 </div>
               ) : null}
+              <Link
+                href={nextAppointment.manageUrl}
+                className={buttonClasses({ variant: "secondary", size: "sm", className: "mt-3 w-fit" })}
+              >
+                {nextAppointment.status === "pendiente_pago" ? "Pagar la seña" : "Ver o reprogramar"}
+              </Link>
             </div>
           </div>
         </section>

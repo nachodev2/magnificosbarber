@@ -23,6 +23,7 @@ export async function getAppointmentDetails(where: { id: string } | { token: str
       barberId: barbers.id,
       barberName: barbers.name,
       barberPhone: barbers.phone,
+      serviceId: appointments.serviceId,
       serviceName: services.name,
       durationMin: services.durationMin,
     })

@@ -12,10 +12,12 @@ import { formatDuration, formatTime } from "@/lib/format";
 import { fadeUp, stagger, transition } from "@/lib/motion";
 import { formatArPhone } from "@/lib/phone";
 import { APPOINTMENT_STATUS_UI } from "@/modules/appointments/status";
+import { hasPaidDeposit } from "@/modules/booking/rules";
 import type { ActionState } from "@/modules/catalog/action-state";
 import { Notice } from "@/modules/catalog/components/notice";
-import { cancelAppointment, finishAppointment, markNoShow, startAppointment } from "../actions";
+import { cancelAppointment, finishAppointment, markNoShow, rescheduleFromAgenda, startAppointment } from "../actions";
 import type { AgendaItem } from "../queries";
+import { RescheduleSheet } from "./reschedule-sheet";
 import { StartPrompt } from "./start-prompt";
 import { formatElapsed, useNow } from "./use-now";
 import { useRowAction } from "./use-action";
@@ -43,6 +45,7 @@ export function DayAgenda({
   const now = useNow(1000);
   const { run, pendingKey, notice, clearNotice } = useRowAction();
   const [confirm, setConfirm] = useState<Confirm>(null);
+  const [moving, setMoving] = useState<AgendaItem | null>(null);
   const [snoozed, setSnoozed] = useState<Record<string, number>>({});
 
   useEffect(() => {
@@ -115,6 +118,7 @@ export function DayAgenda({
               onFinish={() => act(item, "finalizar", finishAppointment)}
               onNoShow={() => setConfirm({ kind: "ausente", item })}
               onCancel={() => setConfirm({ kind: "cancelar", item })}
+              onReschedule={() => setMoving(item)}
             />
           ))}
         </AnimatePresence>
@@ -138,6 +142,17 @@ export function DayAgenda({
         }
       />
 
+      <RescheduleSheet
+        item={moving}
+        pending={moving ? pendingKey === `${moving.id}:reprogramar` : false}
+        onClose={() => setMoving(null)}
+        onConfirm={(item, startsAt) =>
+          run(`${item.id}:reprogramar`, () => rescheduleFromAgenda(item.id, startsAt), (result) => {
+            if (result.ok) setMoving(null);
+          })
+        }
+      />
+
       <Notice notice={notice} onDismiss={clearNotice} />
     </>
   );
@@ -153,6 +168,7 @@ function AppointmentRow({
   onFinish,
   onNoShow,
   onCancel,
+  onReschedule,
 }: {
   item: AgendaItem;
   now: number | null;
@@ -163,6 +179,7 @@ function AppointmentRow({
   onFinish: () => void;
   onNoShow: () => void;
   onCancel: () => void;
+  onReschedule: () => void;
 }) {
   const startsAt = new Date(item.startsAt);
   const running = item.status === "en_curso";
@@ -259,9 +276,17 @@ function AppointmentRow({
                 No vino
               </Button>
             ) : null}
-            <Button variant="ghost" size="sm" onClick={onCancel} disabled={anyBusy}>
-              Cancelar
-            </Button>
+            {started ? null : (
+              <Button variant="ghost" size="sm" onClick={onReschedule} disabled={anyBusy}>
+                Reprogramar
+              </Button>
+            )}
+            {/* Los turnos con seña no se cancelan: solo se reprograman. */}
+            {hasPaidDeposit(item) ? null : (
+              <Button variant="ghost" size="sm" onClick={onCancel} disabled={anyBusy}>
+                Cancelar
+              </Button>
+            )}
             <Button variant={primary ? "primary" : "secondary"} onClick={onStart} loading={busy("empezar")} disabled={anyBusy}>
               Empezar corte
             </Button>
@@ -309,7 +334,7 @@ function ConfirmSheet({
           title: `¿Cancelar el turno de las ${when}?`,
           description:
             c?.item.status === "confirmado"
-              ? `El horario queda libre y le avisamos a ${name} por SMS. La seña se maneja aparte.`
+              ? `El horario queda libre y le avisamos a ${name} por SMS.`
               : "El horario queda libre. Todavía no había pagado la seña.",
           action: "Sí, cancelar",
         };
