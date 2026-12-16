@@ -1,10 +1,12 @@
 import { sql } from "drizzle-orm";
-import { index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { index, integer, pgTable, serial, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { createdAt, updatedAt } from "./_shared";
 
 /** Clientes: sin cuenta ni contraseña. El teléfono (E.164, ej. +5493815551234) es la identidad. */
 export const customers = pgTable("customers", {
   id: uuid("id").primaryKey().defaultRandom(),
+  /** Número de cliente (1, 2, 3…), el que se ve en la tarjeta. Lo asigna la base al crear el cliente. */
+  number: serial("number").notNull().unique(),
   phone: text("phone").notNull().unique(),
   /** Nombre y apellido. Se piden la primera vez, antes del código. */
   name: text("name"),

@@ -24,7 +24,7 @@ export function LoyaltyCardView({ card, footer }: { card: LoyaltyCardData; foote
 
   return (
     <div className="flex flex-col gap-8">
-      <PunchCard state={state} firstName={customer.firstName} program={program} />
+      <PunchCard state={state} holder={customer} program={program} />
 
       {lostFreeAt ? (
         <section role="status" className="flex gap-3 rounded-lg bg-danger-soft p-4">
@@ -143,7 +143,7 @@ function Arrow() {
 export function LoyaltyCardSkeleton() {
   return (
     <div className="flex flex-col gap-8" aria-busy="true" aria-label="Cargando tu tarjeta">
-      <Skeleton className="h-[22rem] rounded-lg sm:h-[24rem]" />
+      <Skeleton className="mx-auto aspect-[1.586] w-full max-w-[26rem] rounded-[14px]" />
       <div className="flex flex-col gap-2">
         <Skeleton className="h-6 w-3/4" />
         <Skeleton className="h-5 w-full" />

@@ -192,7 +192,7 @@ export function WeeklySchedule({
       </ul>
 
       {/* La barra de guardar aparece solo cuando hay cambios sin guardar. */}
-      <div className="sticky bottom-4 z-10 flex min-h-11 justify-end">
+      <div className="sticky bottom-sticky-safe z-10 flex min-h-11 justify-end">
         <AnimatePresence>
           {dirty || pending ? (
             <motion.div

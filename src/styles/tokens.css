@@ -3,8 +3,8 @@
  * La identidad NO está aprobada por el cliente: si cambia, se cambia
  * solo este archivo. Nunca escribas un color hex en un componente.
  *
- * Temas: "hueso" (por defecto, público) y "bordo" (oscuro). Se eligen con data-theme en <html>
- * o en cualquier contenedor.
+ * Temas: "hueso" (claro) y "bordo" (oscuro, paleta invertida). Los elige el script de
+ * src/lib/theme.ts en <html>: automático según el celu o lo que el cliente eligió.
  */
 
 :root,
@@ -27,23 +27,24 @@
   --mb-backdrop: rgba(20, 20, 20, 0.45);
 }
 
+/* Oscuro: la paleta invertida. Fondo bordó de la marca, texto y acción principal en hueso. */
 [data-theme="bordo"] {
   color-scheme: dark;
-  --mb-surface: #160b0e;
-  --mb-surface-raised: #22131a;
-  --mb-surface-sunken: #1f1216;
-  --mb-line: #3a262b;
-  --mb-line-strong: #7a6468;
+  --mb-surface: #3b0f15;
+  --mb-surface-raised: #4a1820;
+  --mb-surface-sunken: #310b10;
+  --mb-line: #5c2a31;
+  --mb-line-strong: #a88a8c;
   --mb-ink: #efe9e1;
-  --mb-ink-muted: #b3a7a3;
+  --mb-ink-muted: #cbb9b5;
   --mb-primary: #efe9e1;
   --mb-on-primary: #3b0f15;
-  --mb-primary-soft: #3b0f15;
-  --mb-danger: #f07a82;
-  --mb-danger-soft: #3d1418;
+  --mb-primary-soft: #5a2129;
+  --mb-danger: #ffb3b8;
+  --mb-danger-soft: #5c1a22;
   --mb-focus: #efe9e1;
-  --mb-shadow-raise: 0 0 0 1px rgba(239, 233, 225, 0.06), 0 8px 24px rgba(0, 0, 0, 0.5);
-  --mb-backdrop: rgba(0, 0, 0, 0.6);
+  --mb-shadow-raise: 0 0 0 1px rgba(239, 233, 225, 0.06), 0 8px 24px rgba(20, 4, 6, 0.45);
+  --mb-backdrop: rgba(20, 4, 6, 0.6);
 }
 
 :root {
