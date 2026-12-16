@@ -5,11 +5,12 @@ import { db } from "@/lib/db";
 import { appointments } from "@/lib/db/schema";
 import { getSettings } from "@/lib/settings";
 import { canTransition } from "@/modules/appointments/status";
+import { canRedeemFree } from "@/modules/loyalty";
 import type { CustomerSession } from "@/modules/otp";
 import { createPreference } from "@/modules/payments";
 import { getAppointmentDetails } from "./details";
 import { notifyCancelled, notifyConfirmed } from "./notify";
-import { canRedeemFreeCut, expireStaleHolds, getAvailability, getBookingCatalog, hasActiveFreeAppointment } from "./queries";
+import { expireStaleHolds, getAvailability, getBookingCatalog, hasActiveFreeAppointment } from "./queries";
 import { toLocalDate } from "./time";
 import { hashToken, manageToken, manageUrl } from "./token";
 
@@ -53,7 +54,7 @@ export async function createBooking(
   if (input.free) {
     const allowed =
       service.countsForLoyalty &&
-      (await canRedeemFreeCut(customer.customerId)) &&
+      (await canRedeemFree(customer.customerId)) &&
       !(await hasActiveFreeAppointment(customer.customerId));
     if (!allowed) {
       return { ok: false, error: "No tenés un corte gratis disponible para este servicio.", code: "free_unavailable" };

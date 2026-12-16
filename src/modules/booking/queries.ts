@@ -1,13 +1,11 @@
 import "server-only";
-import { and, asc, eq, gt, gte, inArray, isNull, lt, lte, or, sql, sum } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { db, type Tx } from "@/lib/db";
 import {
   BLOCKING_STATUSES,
-  LOYALTY_STAMPS_FOR_FREE,
   appointments,
   barberServices,
   barbers,
-  loyaltyEntries,
   scheduleExceptions,
   schedules,
   services,
@@ -71,15 +69,6 @@ export async function expireStaleHolds(executor: Tx | typeof db = db, barberId?:
         barberId ? eq(appointments.barberId, barberId) : undefined,
       ),
     );
-}
-
-/** Sellos del cliente. TODO: reemplazar por canRedeemFree de @/modules/loyalty cuando esté en dev. */
-export async function canRedeemFreeCut(customerId: string, executor: Tx | typeof db = db) {
-  const [row] = await executor
-    .select({ balance: sum(loyaltyEntries.delta).mapWith(Number) })
-    .from(loyaltyEntries)
-    .where(eq(loyaltyEntries.customerId, customerId));
-  return (row?.balance ?? 0) >= LOYALTY_STAMPS_FOR_FREE;
 }
 
 /** ¿Tiene un turno gratis activo? (solo puede haber uno). */
