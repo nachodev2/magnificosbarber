@@ -19,6 +19,7 @@ type AppointmentDTO = {
   startsAt: string;
   holdExpiresAt: string | null;
   isFree: boolean;
+  discountPercent: number;
   priceArs: number;
   depositArs: number;
   serviceName: string;
@@ -143,7 +144,10 @@ export function AppointmentView({
             "Corte gratis, sin seña"
           ) : a.depositArs > 0 ? (
             <span data-numeric>
-              Seña {formatArs(a.depositArs)} {a.status === "pendiente_pago" ? "(pendiente)" : "(pagada)"} · Total {formatArs(a.priceArs)}
+              Seña {formatArs(a.depositArs)} {a.status === "pendiente_pago" ? "(pendiente)" : "(pagada)"} · Total{" "}
+              {a.discountPercent > 0
+                ? `${formatArs(Math.round((a.priceArs * (100 - a.discountPercent)) / 100))} con ${a.discountPercent}% de descuento`
+                : formatArs(a.priceArs)}
             </span>
           ) : (
             <span data-numeric>Total {formatArs(a.priceArs)}, pagás en el local</span>
@@ -172,7 +176,7 @@ export function AppointmentView({
         ) : null}
 
         {a.status === "confirmado" && a.isFree ? (
-          <p className="text-caption text-ink-muted">Si no venís y no cancelaste antes, perdés el corte gratis.</p>
+          <p className="text-caption text-ink-muted">Si no venís y no reprogramaste antes, perdés el corte gratis y volvés a juntar cortes.</p>
         ) : null}
 
         {a.status === "vencido" || a.status === "cancelado" || (a.status === "pendiente_pago" && !holdActive) ? (

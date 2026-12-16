@@ -18,6 +18,8 @@ import { todayLocal } from "../time";
 import type { BookingBarber, BookingService } from "../queries";
 import { ChoiceRow } from "./choice-row";
 import { SlotPicker } from "./slot-picker";
+import { TermsSheet, type TermsKind } from "./terms-sheet";
+import { rewardLabel, type LoyaltyProgram } from "@/modules/loyalty/rules";
 
 type Step = "servicio" | "barbero" | "horario" | "datos" | "confirmar";
 
@@ -37,11 +39,15 @@ export function BookingFlow({
   initialCustomer,
   freeEligible,
   windowDays,
+  program,
+  rescheduleNoticeMinutes,
 }: {
   services: BookingService[];
   barbers: BookingBarber[];
   initialCustomer: CustomerSession | null;
   freeEligible: boolean;
+  program: LoyaltyProgram;
+  rescheduleNoticeMinutes: number;
   windowDays: number;
 }) {
   const router = useRouter();
@@ -68,6 +74,15 @@ export function BookingFlow({
   const multiBarber = serviceBarbers.length > 1;
   const barberId = multiBarber ? (barberChoice === ANY ? null : barberChoice) : (serviceBarbers[0]?.id ?? null);
   const canUseFree = freeEligible && Boolean(service?.countsForLoyalty);
+  const [termsOpen, setTermsOpen] = useState(false);
+
+  // Precio final según el beneficio elegido (corte gratis = sin seña; descuento = seña igual).
+  const useReward = canUseFree && free === true;
+  const isFreeCut = useReward && program.reward === "corte_gratis";
+  const discountPercent = useReward && program.reward === "descuento" ? program.discountPercent : 0;
+  const totalArs = service ? Math.round((service.priceArs * (100 - discountPercent)) / 100) : 0;
+  const depositArs = service && !isFreeCut ? Math.min(service.depositArs, totalArs) : 0;
+  const termsKind: TermsKind | null = isFreeCut ? "corte_gratis" : depositArs > 0 ? (discountPercent > 0 ? "descuento" : "sena") : null;
 
   const steps: Step[] = [
     "servicio",
@@ -124,13 +139,16 @@ export function BookingFlow({
         serviceId: service.id,
         barberId,
         startsAt: slot,
-        free: canUseFree && free === true,
+        useReward,
+        termsAccepted: true,
       });
       if (res.ok) {
+        setTermsOpen(false);
         if (res.external) window.location.assign(res.redirectTo);
         else router.push(res.redirectTo);
         return;
       }
+      setTermsOpen(false);
       if (res.code === "slot_taken") {
         setSlot(null);
         setNotice(res.error);
@@ -345,10 +363,22 @@ export function BookingFlow({
                 <fieldset className="flex flex-col gap-3">
                   <legend className="mb-3 flex items-center gap-2 text-title text-ink">
                     <Gift aria-hidden="true" className="size-5 text-primary" />
-                    ¿Es tu corte gratis?
+                    {program.reward === "corte_gratis" ? "¿Es tu corte gratis?" : `¿Usás tu ${program.discountPercent}% de descuento?`}
                   </legend>
-                  <p className="-mt-1 text-caption text-ink-muted">Tenés 7 cortes en tu tarjeta: este puede ir por la casa.</p>
-                  <ChoiceRow selected={free === true} onSelect={() => setFree(true)} title="Sí, uso mi corte gratis" description="No pagás seña." />
+                  <p className="-mt-1 text-caption text-ink-muted">
+                    Completaste tu tarjeta de {program.cutsRequired} cortes:{" "}
+                    {program.reward === "corte_gratis" ? "este puede ir por la casa." : `este tiene ${rewardLabel(program)}.`}
+                  </p>
+                  <ChoiceRow
+                    selected={free === true}
+                    onSelect={() => setFree(true)}
+                    title={program.reward === "corte_gratis" ? "Sí, uso mi corte gratis" : "Sí, uso mi descuento"}
+                    description={
+                      program.reward === "corte_gratis"
+                        ? "No pagás seña."
+                        : `Total ${formatArs(Math.round((service.priceArs * (100 - program.discountPercent)) / 100))} en vez de ${formatArs(service.priceArs)}. La seña se paga igual.`
+                    }
+                  />
                   <ChoiceRow
                     selected={free === false}
                     onSelect={() => setFree(false)}
@@ -360,16 +390,16 @@ export function BookingFlow({
 
               <AnimatePresence mode="wait" initial={false}>
                 <motion.p
-                  key={canUseFree && free ? "free" : "paid"}
+                  key={termsKind ?? "none"}
                   initial={{ opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0, transition: transition.enter }}
                   exit={{ opacity: 0, transition: transition.exit }}
                   className="text-caption text-ink-muted"
                 >
-                  {canUseFree && free
-                    ? "Si no venís y no cancelaste antes, perdés el corte gratis."
-                    : service.depositArs > 0
-                      ? `La seña se descuenta del total (${formatArs(service.priceArs)}). Los turnos con seña no se cancelan: si no podés venir, lo reprogramás desde el link que te mandamos por SMS.`
+                  {isFreeCut
+                    ? "Si no venís y no reprogramaste antes, perdés el corte gratis."
+                    : depositArs > 0
+                      ? `La seña se descuenta del total (${formatArs(totalArs)}). Los turnos con seña no se cancelan: si no podés venir, lo reprogramás desde el link que te mandamos por SMS.`
                       : "Podés reprogramarlo o cancelarlo desde el link que te mandamos por SMS."}
                 </motion.p>
               </AnimatePresence>
@@ -417,22 +447,32 @@ export function BookingFlow({
                   size="lg"
                   loading={submitting}
                   disabled={canUseFree && free === null}
-                  onClick={submit}
+                  onClick={() => (termsKind ? setTermsOpen(true) : submit())}
                 >
-                  {canUseFree && free
-                    ? "Confirmar corte gratis"
-                    : service.depositArs > 0
-                      ? `Pagar seña de ${formatArs(service.depositArs)}`
-                      : "Confirmar turno"}
+                  {isFreeCut ? "Confirmar corte gratis" : depositArs > 0 ? `Pagar seña de ${formatArs(depositArs)}` : "Confirmar turno"}
                 </Button>
               ) : null}
-              {step === "confirmar" && service && !(canUseFree && free) && service.depositArs > 0 ? (
+              {step === "confirmar" && service && depositArs > 0 ? (
                 <p className="text-center text-caption text-ink-muted">Pagás con Mercado Pago. Te guardamos el horario unos minutos.</p>
               ) : null}
             </div>
           </motion.div>
         ) : null}
       </AnimatePresence>
+
+      {termsKind ? (
+        <TermsSheet
+          open={termsOpen}
+          onOpenChange={setTermsOpen}
+          kind={termsKind}
+          depositArs={depositArs}
+          discountPercent={discountPercent}
+          cutsRequired={program.cutsRequired}
+          rescheduleNoticeMinutes={rescheduleNoticeMinutes}
+          loading={submitting}
+          onAccept={submit}
+        />
+      ) : null}
     </div>
   );
 }

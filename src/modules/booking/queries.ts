@@ -71,16 +71,20 @@ export async function expireStaleHolds(executor: Tx | typeof db = db, barberId?:
     );
 }
 
-/** ¿Tiene un turno gratis activo? (solo puede haber uno). */
-export async function hasActiveFreeAppointment(customerId: string) {
+/** ¿Tiene un turno activo que usa el beneficio de la tarjeta (gratis o descuento)? Solo puede haber uno. */
+export async function hasActiveRewardAppointment(customerId: string) {
+  const now = new Date();
   const [row] = await db
     .select({ id: appointments.id })
     .from(appointments)
     .where(
       and(
         eq(appointments.customerId, customerId),
-        eq(appointments.isFree, true),
-        inArray(appointments.status, ["confirmado", "en_curso"]),
+        or(eq(appointments.isFree, true), gt(appointments.discountPercent, 0)),
+        or(
+          inArray(appointments.status, ["confirmado", "en_curso"]),
+          and(eq(appointments.status, "pendiente_pago"), gt(appointments.holdExpiresAt, now)),
+        ),
       ),
     )
     .limit(1);

@@ -5,11 +5,11 @@ import { Gift } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { transition } from "@/lib/motion";
 
-/** Los 7 sellos + el 8º gratis. Cada sello entra con un spring corto y escalonado. */
+/** Los sellos del programa + el casillero del beneficio. Cada sello entra con un spring corto y escalonado. */
 export function StampRow({ stamps, total }: { stamps: number; total: number }) {
   const filled = Math.min(stamps, total);
   return (
-    <div role="img" aria-label={`${filled} de ${total} sellos${filled >= total ? ": tiene el corte gratis" : ""}`} className="flex flex-wrap items-center gap-2">
+    <div role="img" aria-label={`${filled} de ${total} sellos${filled >= total ? ": tiene el beneficio" : ""}`} className="flex flex-wrap items-center gap-2">
       {Array.from({ length: total }, (_, i) => {
         const on = i < filled;
         return (

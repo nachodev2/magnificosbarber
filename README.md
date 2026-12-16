@@ -135,13 +135,18 @@ números y el snapshot no choquen.
   `booking_reschedule_notice_minutes` antes (default 2 h); el panel, hasta la hora del turno.
 - **Estados del turno:** `pendiente_pago → confirmado → en_curso → finalizado | cancelado | ausente`, más
   `vencido` (no pagó la seña a tiempo). Las transiciones válidas están en `modules/appointments/status.ts`.
-- **Corte gratis:** saldo = `SUM(delta)` de `loyalty_entries`. `corte` +1 solo al finalizar un servicio
-  que suma; `canje` −7 al finalizar el turno gratis; `perdida_ausencia` −7 si no vino al turno gratis (pierde el
-  gratis, no los sellos de más). Todo pasa por `modules/loyalty` (`recordFinishedAppointment`, `recordNoShow`,
+- **Beneficio de la tarjeta (configurable en Ajustes):** cada `loyalty_cuts_required` cortes (3–12, default 7) el
+  cliente gana un beneficio: `loyalty_reward` = `corte_gratis` o `descuento` (`loyalty_discount_percent`, 5–90 %).
+  Saldo = `SUM(delta)` de `loyalty_entries`. `corte` +1 solo al finalizar un servicio que suma; `canje` −N al
+  finalizar el turno con beneficio; `perdida_ausencia` −N si no vino (pierde el beneficio y vuelve a juntar, no los
+  sellos de más). Todo pasa por `modules/loyalty` (`recordFinishedAppointment`, `recordNoShow`,
   `adjustStamps`/`setStamps`): nadie escribe `loyalty_entries` directo. El índice
   único `(appointment_id, kind)` hace que finalizar dos veces no sume dos veces. Un cliente no puede tener
-  dos turnos gratis activos (`appointments_one_active_free_per_customer`). El turno gratis no pide seña y
-  nace `confirmado`.
+  dos turnos con beneficio activos (`appointments_one_active_free_per_customer` y
+  `appointments_one_active_discount_per_customer`). El turno gratis no pide seña y nace `confirmado`; el turno con
+  descuento guarda `discount_percent` y sigue pidiendo la seña (el descuento se aplica sobre el total).
+- **Cartel de condiciones:** antes de pagar la seña o de confirmar un turno con beneficio, el cliente tiene que
+  aceptar las condiciones (`booking/components/terms-sheet.tsx`); el servidor exige `termsAccepted`.
 - **Timer del corte (agenda):** `confirmado → en_curso` guarda `started_at`; `Finalizar` guarda `finished_at` y, en
   la misma transacción, llama a `recordFinishedAppointment` de `loyalty`. Cada acción bloquea la fila del turno
   (`SELECT … FOR UPDATE`), así que dos toques seguidos no suman dos veces. La pregunta "¿Empezó el corte?" aparece

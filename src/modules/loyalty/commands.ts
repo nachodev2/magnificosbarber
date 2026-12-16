@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db, type Tx } from "@/lib/db";
 import { appointments, customers, loyaltyEntries, services } from "@/lib/db/schema";
 import { getLoyaltyBalance } from "./queries";
+import { getLoyaltyProgram } from "./program";
 import { freeCutDebit } from "./rules";
 import type { LoyaltyEntryKind } from "./types";
 
@@ -44,6 +45,7 @@ async function loadAppointment(tx: Tx, appointmentId: string) {
       customerId: appointments.customerId,
       status: appointments.status,
       isFree: appointments.isFree,
+      discountPercent: appointments.discountPercent,
       countsForLoyalty: services.countsForLoyalty,
     })
     .from(appointments)
@@ -54,13 +56,18 @@ async function loadAppointment(tx: Tx, appointmentId: string) {
   return row;
 }
 
+/** El turno canjea el beneficio de la tarjeta (corte gratis o descuento). */
+function usesReward(appt: { isFree: boolean; discountPercent: number }) {
+  return appt.isFree || appt.discountPercent > 0;
+}
+
 export type FinishedResult =
   | { kind: "corte" | "canje"; applied: boolean; balance: number }
   | { kind: null; applied: false; balance: number };
 
 /**
  * Llamala en la misma transacción en la que el turno pasa a `finalizado`.
- * - Turno gratis: canjea el corte (−7).
+ * - Turno con beneficio (gratis o descuento): canjea los cortes del programa (ej. −7).
  * - Servicio que suma: +1 sello.
  * - Servicio que no suma: no hace nada.
  * Idempotente: finalizar dos veces no suma dos veces (`applied: false` la segunda).
@@ -74,9 +81,9 @@ export async function recordFinishedAppointment(appointmentId: string, tx?: Tx):
     }
     await lockCustomer(t, appt.customerId);
 
-    if (appt.isFree) {
+    if (usesReward(appt)) {
       const before = await getLoyaltyBalance(appt.customerId, t);
-      const delta = freeCutDebit(before);
+      const delta = freeCutDebit(before, (await getLoyaltyProgram()).cutsRequired);
       const applied =
         delta !== 0 &&
         (await insertAppointmentEntry(t, { customerId: appt.customerId, appointmentId: id, kind: "canje", delta }));
@@ -98,8 +105,8 @@ export async function recordFinishedAppointment(appointmentId: string, tx?: Tx):
 }
 
 /**
- * Llamala cuando el turno pasa a `ausente`. Si era el turno del corte gratis, el cliente lo pierde
- * (−7; los sellos de más que tuviera se mantienen). Devuelve `lostFree: true` para mandarle el SMS.
+ * Llamala cuando el turno pasa a `ausente`. Si usaba el beneficio (gratis o descuento), el cliente
+ * lo pierde y vuelve a juntar cortes (−cortes del programa; los sellos de más se mantienen). Devuelve `lostFree: true` para mandarle el SMS.
  */
 export async function recordNoShow(appointmentId: string, tx?: Tx): Promise<{ lostFree: boolean; balance: number }> {
   const id = z.uuid().parse(appointmentId);
@@ -108,11 +115,11 @@ export async function recordNoShow(appointmentId: string, tx?: Tx): Promise<{ lo
     if (appt.status !== "ausente") {
       throw new Error("El turno tiene que estar marcado como ausente.");
     }
-    if (!appt.isFree) return { lostFree: false, balance: await getLoyaltyBalance(appt.customerId, t) };
+    if (!usesReward(appt)) return { lostFree: false, balance: await getLoyaltyBalance(appt.customerId, t) };
 
     await lockCustomer(t, appt.customerId);
     const before = await getLoyaltyBalance(appt.customerId, t);
-    const delta = freeCutDebit(before);
+    const delta = freeCutDebit(before, (await getLoyaltyProgram()).cutsRequired);
     const lostFree =
       delta !== 0 &&
       (await insertAppointmentEntry(t, {

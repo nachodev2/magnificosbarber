@@ -10,7 +10,8 @@ import {
   services,
 } from "@/lib/db/schema";
 import { manageUrl } from "@/modules/booking";
-import { cardStateFromBalance, LOST_FREE_NOTICE_DAYS, STAMPS_FOR_FREE } from "./rules";
+import { getLoyaltyProgram } from "./program";
+import { cardStateFromBalance, LOST_FREE_NOTICE_DAYS } from "./rules";
 import type { LoyaltyHistoryItem, NextAppointment } from "./types";
 
 type Executor = typeof db | Tx;
@@ -42,7 +43,8 @@ export async function getLoyaltyBalances(customerIds: string[]): Promise<Map<str
 
 /** ¿Puede pedir el corte gratis? (7 sellos o más). Para la pregunta "¿Es tu corte gratis?" de la reserva. */
 export async function canRedeemFree(customerId: string, tx: Executor = db): Promise<boolean> {
-  return (await getLoyaltyBalance(customerId, tx)) >= STAMPS_FOR_FREE;
+  const [balance, program] = await Promise.all([getLoyaltyBalance(customerId, tx), getLoyaltyProgram()]);
+  return balance >= program.cutsRequired;
 }
 
 /** Movimientos de la tarjeta, del más nuevo al más viejo. */
@@ -81,6 +83,7 @@ export async function getNextAppointment(customerId: string, now = new Date()): 
       serviceName: services.name,
       barberName: barbers.name,
       isFree: appointments.isFree,
+      discountPercent: appointments.discountPercent,
       status: appointments.status,
     })
     .from(appointments)
@@ -112,10 +115,11 @@ export async function getLoyaltyCard(customerId: string, now = new Date()) {
     .limit(1);
   if (!customer) return null;
 
-  const [balance, history, nextAppointment] = await Promise.all([
+  const [balance, history, nextAppointment, program] = await Promise.all([
     getLoyaltyBalance(customerId),
     getLoyaltyHistory(customerId, { limit: 30 }),
     getNextAppointment(customerId, now),
+    getLoyaltyProgram(),
   ]);
 
   const noticeFrom = now.getTime() - LOST_FREE_NOTICE_DAYS * 24 * 60 * 60 * 1000;
@@ -123,7 +127,8 @@ export async function getLoyaltyCard(customerId: string, now = new Date()) {
 
   return {
     customer: { id: customer.id, firstName: customer.name?.trim().split(/\s+/)[0] ?? null },
-    state: cardStateFromBalance(balance),
+    state: cardStateFromBalance(balance, program.cutsRequired),
+    program,
     history,
     nextAppointment,
     lostFreeAt: lostFree?.createdAt ?? null,

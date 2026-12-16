@@ -24,5 +24,14 @@ export {
   type FinishedResult,
 } from "./commands";
 export { getLoyaltyCardPath, getLoyaltyCardUrl } from "./card-link";
-export { cardStateFromBalance, STAMPS_FOR_FREE, type LoyaltyCardState } from "./rules";
+export {
+  cardStateFromBalance,
+  DEFAULT_PROGRAM,
+  programSummary,
+  rewardLabel,
+  STAMPS_FOR_FREE,
+  type LoyaltyCardState,
+  type LoyaltyProgram,
+} from "./rules";
+export { getLoyaltyProgram } from "./program";
 export type { LoyaltyEntryKind, LoyaltyHistoryItem, NextAppointment } from "./types";

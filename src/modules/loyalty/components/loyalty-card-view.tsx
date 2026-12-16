@@ -8,6 +8,7 @@ import { formatDay, formatShortDate, formatTime } from "@/lib/format";
 import type { LoyaltyCardData } from "../queries";
 import { HistoryList } from "./history-list";
 import { PunchCard } from "./punch-card";
+import { rewardLabel } from "../rules";
 
 /**
  * Pantalla completa de la tarjeta (con sesión o desde el link privado).
@@ -15,21 +16,24 @@ import { PunchCard } from "./punch-card";
  * Una sola acción primaria: sacar turno (o el corte gratis), salvo que ya tenga uno reservado.
  */
 export function LoyaltyCardView({ card, footer }: { card: LoyaltyCardData; footer?: ReactNode }) {
-  const { state, nextAppointment, lostFreeAt, history, customer } = card;
+  const { state, nextAppointment, lostFreeAt, history, customer, program } = card;
+  const reward = rewardLabel(program);
+  const isFreeCut = program.reward === "corte_gratis";
+  const rewardBooked = nextAppointment?.isFree || (nextAppointment?.discountPercent ?? 0) > 0;
   const ctaVariant = nextAppointment ? "secondary" : "primary";
 
   return (
     <div className="flex flex-col gap-8">
-      <PunchCard state={state} firstName={customer.firstName} />
+      <PunchCard state={state} firstName={customer.firstName} program={program} />
 
       {lostFreeAt ? (
         <section role="status" className="flex gap-3 rounded-lg bg-danger-soft p-4">
           <CircleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-danger" />
           <div className="flex flex-col gap-1">
-            <h2 className="text-label text-ink">Perdiste el corte gratis</h2>
+            <h2 className="text-label text-ink">Perdiste tu beneficio</h2>
             <p className="text-body text-ink">
-              No viniste al turno del {formatShortDate(lostFreeAt)} y el corte gratis se dio de baja. Los
-              próximos cortes vuelven a sumar como siempre.
+              No viniste al turno del {formatShortDate(lostFreeAt)} y el beneficio se dio de baja: volvés a juntar
+              cortes desde cero.
             </p>
           </div>
         </section>
@@ -40,18 +44,20 @@ export function LoyaltyCardView({ card, footer }: { card: LoyaltyCardData; foote
           <>
             <div className="flex flex-col gap-1">
               <h2 id="estado-tarjeta" className="text-title text-ink">
-                Tu próximo corte es gratis
+                {isFreeCut ? "Tu próximo corte es gratis" : `Tu próximo corte tiene ${reward}`}
               </h2>
               <p className="text-body text-ink-muted">
-                Cuando saques turno te vamos a preguntar si es tu corte gratis: decí que sí y no pagás seña.
+                {isFreeCut
+                  ? "Cuando saques turno te vamos a preguntar si es tu corte gratis: decí que sí y no pagás seña."
+                  : "Cuando saques turno te vamos a preguntar si querés usar tu descuento: se aplica en el local."}
                 {state.extra > 0
                   ? ` Además ya tenés ${state.extra} ${state.extra === 1 ? "sello" : "sellos"} para la próxima tarjeta.`
                   : null}
               </p>
             </div>
-            {nextAppointment?.isFree ? null : (
+            {rewardBooked ? null : (
               <Link href="/reservar" className={buttonClasses({ variant: ctaVariant, size: "lg", block: true, className: "group" })}>
-                Sacar mi corte gratis
+                {isFreeCut ? "Sacar mi corte gratis" : "Sacar turno con descuento"}
                 <Arrow />
               </Link>
             )}
@@ -61,8 +67,8 @@ export function LoyaltyCardView({ card, footer }: { card: LoyaltyCardData; foote
             <div className="flex flex-col gap-1">
               <h2 id="estado-tarjeta" className="text-title text-ink">
                 {state.remaining === 1
-                  ? "Te falta 1 corte para el gratis"
-                  : `Te faltan ${state.remaining} cortes para el gratis`}
+                  ? `Te falta 1 corte para el ${reward}`
+                  : `Te faltan ${state.remaining} cortes para el ${reward}`}
               </h2>
               <p className="text-body text-ink-muted">
                 El sello se suma cuando termina tu corte en el local, no al reservar.
@@ -93,9 +99,12 @@ export function LoyaltyCardView({ card, footer }: { card: LoyaltyCardData; foote
               <p className="text-body text-ink-muted">
                 {nextAppointment.serviceName} con {nextAppointment.barberName}
               </p>
-              {nextAppointment.isFree || nextAppointment.status === "pendiente_pago" ? (
+              {rewardBooked || nextAppointment.status === "pendiente_pago" ? (
                 <div className="flex flex-wrap gap-2 pt-2">
                   {nextAppointment.isFree ? <Badge tone="confirmed">Corte gratis</Badge> : null}
+                  {nextAppointment.discountPercent > 0 ? (
+                    <Badge tone="confirmed">{nextAppointment.discountPercent}% de descuento</Badge>
+                  ) : null}
                   {nextAppointment.status === "pendiente_pago" ? <Badge tone="pending">Falta la seña</Badge> : null}
                 </div>
               ) : null}

@@ -38,16 +38,22 @@ const bookingSchema = z.object({
   serviceId: z.uuid(),
   barberId: z.uuid().nullable(),
   startsAt: z.iso.datetime(),
-  free: z.boolean(),
+  useReward: z.boolean(),
+  /** El cliente aceptó las condiciones del cartel (seña o beneficio). */
+  termsAccepted: z.literal(true, { error: "Aceptá las condiciones para seguir." }),
 });
 
 export async function createBookingAction(input: z.input<typeof bookingSchema>): Promise<BookingResult> {
   const parsed = bookingSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Revisá los datos del turno." };
+  if (!parsed.success) {
+    const terms = parsed.error.issues.find((i) => i.path[0] === "termsAccepted");
+    return { ok: false, error: terms ? terms.message : "Revisá los datos del turno." };
+  }
   const customer = await getCustomerSession();
   if (!customer) return { ok: false, error: "Verificá tu teléfono para seguir." };
   try {
-    return await createBooking(customer, { ...parsed.data, startsAt: new Date(parsed.data.startsAt) });
+    const { serviceId, barberId, startsAt, useReward } = parsed.data;
+    return await createBooking(customer, { serviceId, barberId, useReward, startsAt: new Date(startsAt) });
   } catch (error) {
     console.error("[booking] error reservando", error);
     return { ok: false, error: "Algo falló al reservar. Probá de nuevo." };

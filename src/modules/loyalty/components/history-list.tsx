@@ -11,9 +11,9 @@ function describe(item: LoyaltyHistoryItem): { title: string; detail: string } {
         detail: item.barberName ? `${when} · con ${item.barberName}` : when,
       };
     case "canje":
-      return { title: "Corte gratis", detail: when };
+      return { title: "Beneficio usado", detail: when };
     case "perdida_ausencia":
-      return { title: "Corte gratis perdido", detail: `${when} · no viniste al turno` };
+      return { title: "Beneficio perdido", detail: `${when} · no viniste al turno` };
     case "ajuste_manual":
       return {
         title: item.delta > 0 ? "Cortes cargados en el local" : "Corrección del local",

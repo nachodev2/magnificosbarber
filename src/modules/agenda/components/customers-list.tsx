@@ -78,7 +78,7 @@ export function CustomersList({
                     </p>
                   </div>
                   {ready ? (
-                    <Badge tone="active">Corte gratis</Badge>
+                    <Badge tone="active">Beneficio listo</Badge>
                   ) : (
                     <span className="flex items-baseline gap-1 text-ink" data-numeric aria-label={`${c.balance} de ${STAMPS_FOR_FREE} sellos`}>
                       <span className="font-display text-title font-bold">{c.balance}</span>
@@ -130,7 +130,7 @@ function NewCustomerForm({ stampsForFree: STAMPS_FOR_FREE }: { stampsForFree: nu
       <Field label="Celular" error={e.phone} hint="Con el que va a entrar a su tarjeta.">
         <Input name="phone" type="tel" inputMode="tel" required placeholder="381 555-1234" autoComplete="off" />
       </Field>
-      <Field label="Cortes que trae en la tarjeta física" error={e.stamps} hint={`De 0 a ${STAMPS_FOR_FREE}. Con ${STAMPS_FOR_FREE}, el próximo es gratis.`}>
+      <Field label="Cortes que trae en la tarjeta física" error={e.stamps} hint={`De 0 a ${STAMPS_FOR_FREE}. Con ${STAMPS_FOR_FREE}, ya tiene el beneficio.`}>
         <Input name="stamps" type="number" inputMode="numeric" min={0} max={STAMPS_FOR_FREE} defaultValue={0} />
       </Field>
       <FormMessage state={state} />

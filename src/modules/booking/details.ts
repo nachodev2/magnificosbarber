@@ -13,6 +13,7 @@ export async function getAppointmentDetails(where: { id: string } | { token: str
       startsAt: appointments.startsAt,
       endsAt: appointments.endsAt,
       isFree: appointments.isFree,
+      discountPercent: appointments.discountPercent,
       priceArs: appointments.priceArs,
       depositArs: appointments.depositArs,
       holdExpiresAt: appointments.holdExpiresAt,

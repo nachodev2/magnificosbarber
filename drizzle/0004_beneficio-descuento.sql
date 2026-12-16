@@ -1,0 +1,4 @@
+ALTER TABLE "appointments" ADD COLUMN "discount_percent" smallint DEFAULT 0 NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "appointments_one_active_discount_per_customer" ON "appointments" USING btree ("customer_id") WHERE "appointments"."discount_percent" > 0 AND "appointments"."status" IN ('pendiente_pago', 'confirmado', 'en_curso');--> statement-breakpoint
+ALTER TABLE "appointments" ADD CONSTRAINT "appointments_discount_range" CHECK ("appointments"."discount_percent" BETWEEN 0 AND 100);--> statement-breakpoint
+ALTER TABLE "appointments" ADD CONSTRAINT "appointments_single_reward" CHECK (NOT ("appointments"."is_free" AND "appointments"."discount_percent" > 0));

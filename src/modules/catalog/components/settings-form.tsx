@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
 import type { Settings } from "@/lib/settings";
 import { initialActionState } from "../action-state";
 import { saveSettings } from "../actions";
@@ -28,6 +28,8 @@ export function SettingsForm({ settings }: { settings: Settings }) {
   useOnSuccess(state, (r) => r.message && setNotice({ text: r.message, ok: true, at: noticeId() }));
   const e = state.errors ?? {};
   const num = { type: "number", inputMode: "numeric" as const };
+  const [cuts, setCuts] = useState(settings.loyalty_cuts_required);
+  const [reward, setReward] = useState(settings.loyalty_reward);
 
   return (
     <form action={formAction} className="flex flex-col gap-8" noValidate>
@@ -44,6 +46,48 @@ export function SettingsForm({ settings }: { settings: Settings }) {
         <Field label="Días para adelante" error={e.booking_window_days} hint="Hasta cuándo se puede reservar.">
           <Input name="booking_window_days" {...num} min={1} max={120} defaultValue={settings.booking_window_days} />
         </Field>
+        <Field
+          label="Reprogramar hasta"
+          error={e.booking_reschedule_notice_minutes}
+          hint="Minutos antes del turno en que el cliente todavía puede moverlo. 120 = 2 h."
+        >
+          <Input
+            name="booking_reschedule_notice_minutes"
+            {...num}
+            min={0}
+            max={2880}
+            defaultValue={settings.booking_reschedule_notice_minutes}
+          />
+        </Field>
+      </Group>
+
+      <Group
+        title="Tarjeta de fidelidad"
+        description="Cuántos cortes junta el cliente y qué gana en el siguiente. Si falta a ese turno sin reprogramar, lo pierde y vuelve a juntar desde cero."
+      >
+        <Field label="Cortes para el beneficio" error={e.loyalty_cuts_required} hint={`Con ${cuts || "N"}, el ${cuts ? cuts + 1 : "siguiente"}º tiene el beneficio.`}>
+          <Input
+            name="loyalty_cuts_required"
+            {...num}
+            min={3}
+            max={12}
+            value={cuts}
+            onChange={(ev) => setCuts(Number(ev.target.value) || 0)}
+          />
+        </Field>
+        <Field label="Beneficio" error={e.loyalty_reward}>
+          <Select name="loyalty_reward" value={reward} onChange={(ev) => setReward(ev.target.value as Settings["loyalty_reward"])}>
+            <option value="corte_gratis">Corte gratis (sin seña)</option>
+            <option value="descuento">Descuento en el corte (con seña)</option>
+          </Select>
+        </Field>
+        {reward === "descuento" ? (
+          <Field label="Descuento" error={e.loyalty_discount_percent} hint="Porcentaje sobre el precio del servicio.">
+            <Input name="loyalty_discount_percent" {...num} min={5} max={90} defaultValue={settings.loyalty_discount_percent} />
+          </Field>
+        ) : (
+          <input type="hidden" name="loyalty_discount_percent" value={settings.loyalty_discount_percent} />
+        )}
       </Group>
 
       <Group title="Agenda" description="Cuándo te pregunta el panel si empezó el corte.">

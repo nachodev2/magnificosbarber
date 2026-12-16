@@ -222,6 +222,12 @@ function AppointmentRow({
               Corte gratis
             </Badge>
           ) : null}
+          {item.discountPercent > 0 ? (
+            <Badge tone={running ? "neutral" : "confirmed"} className={running ? "border-on-primary/40 text-on-primary" : undefined}>
+              <Gift aria-hidden="true" className="size-3.5" />
+              {item.discountPercent}% de descuento
+            </Badge>
+          ) : null}
         </div>
         <p className={cn("text-body", running ? "text-on-primary/80" : "text-ink-muted")}>
           {item.serviceName}
@@ -325,8 +331,8 @@ function ConfirmSheet({
     c?.kind === "ausente"
       ? {
           title: `¿${name} no vino?`,
-          description: c.item.isFree
-            ? "Era su corte gratis: lo pierde y le avisamos por SMS. No se puede deshacer."
+          description: c.item.isFree || c.item.discountPercent > 0
+            ? "Usaba el beneficio de la tarjeta: lo pierde, vuelve a juntar cortes desde cero y le avisamos por SMS. No se puede deshacer."
             : "El turno queda como ausente y la seña no se devuelve. No se puede deshacer.",
           action: "Sí, no vino",
         }

@@ -207,6 +207,10 @@ const editableSettings = z.object({
   booking_slot_step_minutes: minutes(5, 60),
   booking_min_notice_minutes: minutes(0, 2880),
   booking_window_days: z.coerce.number().int("Usá días enteros.").min(1, "Mínimo 1 día.").max(120, "Máximo 120 días."),
+  booking_reschedule_notice_minutes: minutes(0, 2880),
+  loyalty_cuts_required: z.coerce.number().int("Usá un número entero.").min(3, "Mínimo 3 cortes.").max(12, "Máximo 12 cortes."),
+  loyalty_reward: z.enum(["corte_gratis", "descuento"], { error: "Elegí el beneficio." }),
+  loyalty_discount_percent: z.coerce.number().int("Usá un número entero.").min(5, "Mínimo 5%.").max(90, "Máximo 90%."),
   shop_hold_minutes: minutes(3, 60),
   agenda_start_prompt_minutes: minutes(0, 60),
   whatsapp_phone: z
@@ -225,5 +229,6 @@ export async function saveSettings(_prev: ActionState, formData: FormData): Prom
   }
   await db.insert(auditLog).values({ actorId: session.user.id, action: "editar", entity: "settings", data: parsed.data });
   revalidatePath("/admin/ajustes");
+  revalidatePath("/admin/clientes", "layout");
   return success("Ajustes guardados.");
 }

@@ -29,6 +29,13 @@
       "when": 1797424257119,
       "tag": "0003_notifications-cola",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797425428934,
+      "tag": "0004_beneficio-descuento",
+      "breakpoints": true
     }
   ]
 }
