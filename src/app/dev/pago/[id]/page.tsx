@@ -41,7 +41,7 @@ async function DevPago({ params }: Pick<PageProps<"/dev/pago/[id]">, "params">) 
           {payment.kind === "sena" ? "Seña del turno" : "Pedido de la tienda"} · pasa por el mismo camino que el webhook real.
         </CardDescription>
       </CardHeader>
-      <p className="text-display-m text-ink tabular-nums">{formatArs(payment.amountArs)}</p>
+      <p className="text-display-m text-ink tabular-nums">{formatArs(payment.amountArs + payment.surchargeArs)}</p>
       {done ? (
         <p className="mt-2 text-body text-ink-muted">Este pago ya quedó {payment.status === "approved" ? "aprobado" : "rechazado"}.</p>
       ) : null}

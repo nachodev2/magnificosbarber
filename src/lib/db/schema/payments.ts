@@ -31,7 +31,10 @@ export const payments = pgTable(
       onDelete: "set null",
     }),
     orderId: uuid("order_id").references(() => orders.id, { onDelete: "set null" }),
+    /** Lo que corresponde al negocio (seña, pago completo o total del pedido), sin recargo. */
     amountArs: integer("amount_ars").notNull(),
+    /** Recargo de MP (comisiones e impuestos) sumado al cobro. Lo cobrado = amountArs + surchargeArs. */
+    surchargeArs: integer("surcharge_ars").notNull().default(0),
     status: paymentStatus("status").notNull().default("pending"),
     mpPreferenceId: text("mp_preference_id").unique(),
     /** Único: el mismo webhook puede llegar varias veces. */
