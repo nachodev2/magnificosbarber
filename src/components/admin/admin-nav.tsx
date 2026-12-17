@@ -1,8 +1,9 @@
 "use client";
 
 import { motion } from "motion/react";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { transition } from "@/lib/motion";
 import { ADMIN_NAV } from "./nav-items";
@@ -16,7 +17,18 @@ function isActive(pathname: string, href: string) {
  * Escritorio: barra lateral. El indicador usa layoutId (spring corto, solo transform).
  */
 export function AdminNav({ orientation }: { orientation: "horizontal" | "vertical" }) {
-  return <AdminNavList orientation={orientation} pathname={usePathname()} />;
+  const pathname = usePathname();
+  // Al tocar una pestaña el indicador se mueve en el acto, sin esperar al servidor.
+  // Vale mientras seguimos en la página desde la que se tocó; al llegar manda el pathname real.
+  const [optimistic, setOptimistic] = useState<{ href: string; from: string } | null>(null);
+  const shown = optimistic && optimistic.from === pathname ? optimistic.href : pathname;
+  return (
+    <AdminNavList
+      orientation={orientation}
+      pathname={shown}
+      onNavigate={(href) => setOptimistic({ href, from: pathname })}
+    />
+  );
 }
 
 /**
@@ -26,9 +38,11 @@ export function AdminNav({ orientation }: { orientation: "horizontal" | "vertica
 export function AdminNavList({
   orientation,
   pathname,
+  onNavigate,
 }: {
   orientation: "horizontal" | "vertical";
   pathname: string | null;
+  onNavigate?: (href: string) => void;
 }) {
   const vertical = orientation === "vertical";
 
@@ -48,6 +62,7 @@ export function AdminNavList({
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
+                onNavigate={() => onNavigate?.(href)}
                 className={cn(
                   "relative z-10 flex h-11 items-center gap-3 rounded-md text-label whitespace-nowrap",
                   "transition-[color,background-color] duration-[var(--mb-duration-fast)] ease-out-strong",
@@ -59,6 +74,7 @@ export function AdminNavList({
               >
                 <Icon aria-hidden="true" className="size-4.5 shrink-0" strokeWidth={1.75} />
                 {label}
+                <PendingDot />
               </Link>
               {active ? (
                 <motion.span
@@ -76,5 +92,19 @@ export function AdminNavList({
         })}
       </ul>
     </nav>
+  );
+}
+
+/** Puntito que late mientras esa pestaña está cargando (si la red es lenta y no llegó la precarga). */
+function PendingDot() {
+  const { pending } = useLinkStatus();
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "size-1.5 shrink-0 rounded-full bg-current transition-opacity duration-[var(--mb-duration-fast)]",
+        pending ? "animate-pulse opacity-70 delay-100" : "opacity-0",
+      )}
+    />
   );
 }
