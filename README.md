@@ -186,6 +186,14 @@ números y el snapshot no choquen.
 - **Dinero:** pesos enteros (`*_ars`, sin centavos). **Fechas:** `timestamptz`; los horarios del local son
   hora de Tucumán (`BUSINESS_TIME_ZONE` en `lib/format.ts`).
 
+### Recargo de Mercado Pago
+
+Los precios de la app (servicios, señas, productos) son los que carga el admin. Solo lo que se cobra por Mercado
+Pago lleva un recargo por comisiones e impuestos: `mp_surcharge_percent` (Panel → Ajustes → Pagos, default 12,61%).
+`createPreference` sube el precio de cada ítem (`modules/payments/surcharge.ts`, redondeo a pesos por ítem) y guarda
+en `payments` el monto del negocio (`amount_ars`) y la diferencia (`surcharge_ars`). El webhook exige que lo cobrado
+sea la suma de los dos; las estadísticas usan solo `amount_ars`. Antes de pagar, `<MpFeeNote>` avisa el total en MP.
+
 ## Auth
 
 - **Panel:** Better Auth con mail y contraseña, sin registro público (`disableSignUp`). Las tablas son

@@ -9,7 +9,8 @@ import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
 import { formatArs } from "@/lib/format";
 import { fadeUp, transition } from "@/lib/motion";
-import { refreshCart, startCheckout } from "../checkout";
+import { getMpSurchargePercent, refreshCart, startCheckout } from "../checkout";
+import { MpFeeNote } from "@/modules/payments/components/mp-fee-note";
 import { DELIVERY_UI, type OrderDelivery } from "../status";
 import { cart, cartTotals, MAX_QTY, useCart, type CartItem } from "./cart-store";
 import { PhoneVerification } from "@/modules/otp/components/phone-verification";
@@ -95,6 +96,17 @@ function CartContents({ onClose }: { onClose: () => void }) {
   const [notice, setNotice] = useState<{ tone: "info" | "error"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
   const [redirecting, setRedirecting] = useState(false);
+  const [surcharge, setSurcharge] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getMpSurchargePercent()
+      .then((p) => !cancelled && setSurcharge(p))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Al abrir, traer precio y stock frescos.
   useEffect(() => {
@@ -217,9 +229,14 @@ function CartContents({ onClose }: { onClose: () => void }) {
         <Button size="lg" block loading={pending || redirecting} onClick={pay}>
           Pagar con Mercado Pago
         </Button>
-        <p className="text-center text-caption text-ink-muted">
-          Te guardamos los productos unos minutos mientras pagás.
-        </p>
+        <div className="flex flex-col gap-1">
+          <p className="text-center text-caption text-ink-muted">
+            Te guardamos los productos unos minutos mientras pagás.
+          </p>
+          {surcharge != null ? (
+            <MpFeeNote items={items.map((i) => ({ unitPriceArs: i.priceArs, quantity: i.qty }))} percent={surcharge} />
+          ) : null}
+        </div>
       </div>
     </div>
   );

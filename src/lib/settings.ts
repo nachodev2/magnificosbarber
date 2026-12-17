@@ -28,6 +28,11 @@ export const settingsSchema = z.object({
   loyalty_reward: z.enum(["corte_gratis", "descuento"]).default("corte_gratis"),
   /** Tarjeta: % de descuento cuando el beneficio es "descuento". */
   loyalty_discount_percent: z.number().int().min(5).max(90).default(50),
+  /**
+   * Recargo sobre lo que se cobra por Mercado Pago (comisiones del servicio e impuestos), en %.
+   * La app muestra los precios del panel; solo el monto que va a MP lleva este extra. 0 = sin recargo.
+   */
+  mp_surcharge_percent: z.number().min(0).max(30).default(12.61),
   /** Minutos que se guarda el stock mientras se paga un pedido. */
   shop_hold_minutes: z.number().int().min(3).max(60).default(15),
   /** Minutos antes del turno en que el panel pregunta "¿Empezó el corte?". */

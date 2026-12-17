@@ -214,6 +214,14 @@ const editableSettings = z.object({
   loyalty_reward: z.enum(["corte_gratis", "descuento"], { error: "Elegí el beneficio." }),
   loyalty_discount_percent: z.coerce.number().int("Usá un número entero.").min(5, "Mínimo 5%.").max(90, "Máximo 90%."),
   shop_hold_minutes: minutes(3, 60),
+  mp_surcharge_percent: z.preprocess(
+    (v) => (typeof v === "string" ? v.trim().replace(",", ".") : v),
+    z.coerce
+      .number({ error: "Poné un porcentaje, ej. 12,61." })
+      .min(0, "Mínimo 0%.")
+      .max(30, "Máximo 30%.")
+      .transform((n) => Math.round(n * 100) / 100),
+  ),
   agenda_start_prompt_minutes: minutes(0, 60),
   whatsapp_phone: z
     .string()
