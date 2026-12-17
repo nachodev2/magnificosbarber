@@ -1,0 +1,1 @@
+ALTER TABLE "payments" ADD COLUMN "surcharge_ars" integer DEFAULT 0 NOT NULL;

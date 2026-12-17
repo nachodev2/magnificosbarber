@@ -48,6 +48,7 @@ async function BookingLoader() {
       program={program}
       rescheduleNoticeMinutes={settings.booking_reschedule_notice_minutes}
       allowFullPayment={settings.booking_allow_full_payment}
+      mpSurchargePercent={settings.mp_surcharge_percent}
       windowDays={Math.min(settings.booking_window_days, 31)}
     />
   );

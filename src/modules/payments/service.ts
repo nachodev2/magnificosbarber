@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { payments, type paymentKind, type paymentStatus } from "@/lib/db/schema";
 import { env } from "@/lib/env";
+import { getSettings } from "@/lib/settings";
 import {
   checkoutUrl as mpCheckoutUrl,
   createMpPreference,
@@ -11,6 +12,7 @@ import {
   type MpPayment,
   type MpPreferenceInput,
 } from "./mercadopago";
+import { surchargedUnitPrice } from "./surcharge";
 
 export type PaymentKind = (typeof paymentKind.enumValues)[number];
 export type PaymentStatus = (typeof paymentStatus.enumValues)[number];
@@ -21,6 +23,10 @@ type Target = { kind: "sena"; appointmentId: string } | { kind: "tienda"; orderI
  * Crea la fila en `payments` (pending) y la preferencia de Checkout Pro.
  * El external_reference de MP es el id de esa fila: así el webhook sabe qué se pagó
  * sin confiar en nada que venga del navegador.
+ *
+ * Los ítems llegan con los precios de la app. A cada uno se le suma el recargo de MP
+ * (`mp_surcharge_percent`): en la fila queda `amountArs` (lo del negocio, sin recargo) y
+ * `surchargeArs` (la diferencia). El webhook exige que lo cobrado sea la suma de los dos.
  */
 export async function createPreference(
   input: Target & {
@@ -32,6 +38,9 @@ export async function createPreference(
   },
 ): Promise<{ paymentId: string; preferenceId: string; initPoint: string }> {
   const amountArs = input.items.reduce((sum, i) => sum + i.unitPriceArs * i.quantity, 0);
+  const { mp_surcharge_percent: percent } = await getSettings();
+  const items = input.items.map((i) => ({ ...i, unitPriceArs: surchargedUnitPrice(i.unitPriceArs, percent) }));
+  const chargedArs = items.reduce((sum, i) => sum + i.unitPriceArs * i.quantity, 0);
   const [row] = await db
     .insert(payments)
     .values({
@@ -39,6 +48,7 @@ export async function createPreference(
       appointmentId: input.kind === "sena" ? input.appointmentId : null,
       orderId: input.kind === "tienda" ? input.orderId : null,
       amountArs,
+      surchargeArs: chargedArs - amountArs,
     })
     .returning({ id: payments.id });
 
@@ -52,7 +62,7 @@ export async function createPreference(
   const abs = (u: string) => (u.startsWith("http") ? u : `${env.NEXT_PUBLIC_APP_URL}${u}`);
   const pref = await createMpPreference(
     {
-      items: input.items,
+      items,
       externalReference: row.id,
       expiresAt: input.expiresAt,
       backUrls: {
@@ -94,7 +104,7 @@ export async function devPay(paymentId: string, approve: boolean, handlers: Paym
       status: approve ? "approved" : "rejected",
       status_detail: approve ? "accredited" : "cc_rejected_other_reason",
       external_reference: row.id,
-      transaction_amount: row.amountArs,
+      transaction_amount: row.amountArs + row.surchargeArs,
       currency_id: "ARS",
       date_approved: approve ? new Date().toISOString() : null,
     },
@@ -160,7 +170,7 @@ async function applyMpPayment(mpPayment: MpPayment, handlers: PaymentHandlers) {
     const [current] = await tx.select().from(payments).where(eq(payments.id, ref)).for("update");
     if (!current) return null;
 
-    if (mpPayment.currency_id !== "ARS" || (status === "approved" && amountArs < current.amountArs)) {
+    if (mpPayment.currency_id !== "ARS" || (status === "approved" && amountArs < current.amountArs + current.surchargeArs)) {
       console.error(`[mp] pago ${mpPaymentId} con monto o moneda inesperados para ${ref}`);
       return null;
     }

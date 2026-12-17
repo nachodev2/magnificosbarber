@@ -10,6 +10,7 @@ import { formatArs, formatDuration } from "@/lib/format";
 import { ease, transition } from "@/lib/motion";
 import { formatArPhone } from "@/lib/phone";
 import { signOutCustomer } from "@/modules/otp/actions";
+import { MpFeeNote } from "@/modules/payments/components/mp-fee-note";
 import { PhoneVerification } from "@/modules/otp/components/phone-verification";
 import type { CustomerSession } from "@/modules/otp";
 import { createBookingAction, getAvailabilityAction, type DayDTO } from "../actions";
@@ -43,6 +44,7 @@ export function BookingFlow({
   program,
   rescheduleNoticeMinutes,
   allowFullPayment,
+  mpSurchargePercent,
 }: {
   services: BookingService[];
   barbers: BookingBarber[];
@@ -51,6 +53,8 @@ export function BookingFlow({
   program: LoyaltyProgram;
   rescheduleNoticeMinutes: number;
   allowFullPayment: boolean;
+  /** Recargo de Mercado Pago en % (Ajustes). Los precios de la app no lo incluyen. */
+  mpSurchargePercent: number;
   windowDays: number;
 }) {
   const router = useRouter();
@@ -175,7 +179,7 @@ export function BookingFlow({
   }
 
   return (
-    <div className="flex flex-col gap-8 pb-44">
+    <div className="flex flex-col gap-8 pb-56">
       {/* Progreso: una barra que crece con transform, sin animar width. */}
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-4">
@@ -491,7 +495,10 @@ export function BookingFlow({
                 </Button>
               ) : null}
               {step === "confirmar" && service && depositArs > 0 ? (
-                <p className="text-center text-caption text-ink-muted">Pagás con Mercado Pago. Te guardamos el horario unos minutos.</p>
+                <div className="flex flex-col gap-1">
+                  <p className="text-center text-caption text-ink-muted">Pagás con Mercado Pago. Te guardamos el horario unos minutos.</p>
+                  <MpFeeNote items={[{ unitPriceArs: depositArs, quantity: 1 }]} percent={mpSurchargePercent} />
+                </div>
               ) : null}
             </div>
           </motion.div>

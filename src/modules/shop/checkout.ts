@@ -137,3 +137,9 @@ export async function refreshCart(productIds: string[]) {
     image: r.image,
   }));
 }
+
+/** Recargo de Mercado Pago en % (Ajustes), para avisar en el carrito cuánto se va a pagar en MP. */
+export async function getMpSurchargePercent(): Promise<number> {
+  const { mp_surcharge_percent } = await getSettings();
+  return mp_surcharge_percent;
+}

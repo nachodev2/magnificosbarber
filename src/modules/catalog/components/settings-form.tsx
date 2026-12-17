@@ -5,11 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input, Select } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { formatArs } from "@/lib/format";
 import type { Settings } from "@/lib/settings";
 import { initialActionState } from "../action-state";
 import { saveSettings } from "../actions";
 import { FormMessage, useOnSuccess } from "./form-bits";
 import { Notice, noticeId } from "./notice";
+import { surchargedUnitPrice } from "@/modules/payments/surcharge";
 
 function Group({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
   return (
@@ -32,6 +34,7 @@ export function SettingsForm({ settings }: { settings: Settings }) {
   const [cuts, setCuts] = useState(settings.loyalty_cuts_required);
   const [reward, setReward] = useState(settings.loyalty_reward);
   const [allowFull, setAllowFull] = useState(settings.booking_allow_full_payment);
+  const [surcharge, setSurcharge] = useState(String(settings.mp_surcharge_percent).replace(".", ","));
 
   return (
     <form action={formAction} className="flex flex-col gap-8" noValidate>
@@ -103,6 +106,24 @@ export function SettingsForm({ settings }: { settings: Settings }) {
       <Group title="Agenda" description="Cuándo te pregunta el panel si empezó el corte.">
         <Field label="Preguntar desde" error={e.agenda_start_prompt_minutes} hint="Minutos antes de la hora del turno.">
           <Input name="agenda_start_prompt_minutes" {...num} min={0} max={60} defaultValue={settings.agenda_start_prompt_minutes} />
+        </Field>
+      </Group>
+
+      <Group
+        title="Pagos"
+        description="Los precios de la página son los que cargás vos. A lo que se cobra por Mercado Pago (seña, pago completo y tienda) se le suma este porcentaje por comisiones e impuestos, y el cliente lo ve avisado antes de pagar."
+      >
+        <Field
+          label="Recargo de Mercado Pago"
+          error={e.mp_surcharge_percent}
+          hint={`En %. 0 = sin recargo. Ej.: una seña de $10.000 se cobra ${formatArs(surchargedUnitPrice(10000, Number(String(surcharge).replace(",", ".")) || 0))}.`}
+        >
+          <Input
+            name="mp_surcharge_percent"
+            inputMode="decimal"
+            value={surcharge}
+            onChange={(ev) => setSurcharge(ev.target.value)}
+          />
         </Field>
       </Group>
 

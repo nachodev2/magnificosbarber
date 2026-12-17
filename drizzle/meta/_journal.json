@@ -64,6 +64,13 @@
       "when": 1797433753876,
       "tag": "0008_numero-de-cliente",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797480270370,
+      "tag": "0009_recargo-mercadopago",
+      "breakpoints": true
     }
   ]
 }
