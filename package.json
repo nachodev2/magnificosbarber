@@ -6,6 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "cf:deploy": "opennextjs-cloudflare deploy",
+    "cf:fotos": "tsx scripts/fotos-a-cloudflare.ts",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "db:generate": "drizzle-kit generate",
@@ -14,8 +18,9 @@
     "db:seed": "tsx scripts/seed.ts"
   },
   "dependencies": {
-    "@netlify/blobs": "^11.1.13",
-    "@vercel/functions": "^4.0.1",
+    "@netlify/blobs": "^11.1.15",
+    "@opennextjs/cloudflare": "^1.21.2",
+    "@vercel/functions": "^4.0.7",
     "better-auth": "^1.7.30",
     "drizzle-orm": "0.45.4",
     "lucide-react": "^1.92.0",
@@ -41,7 +46,8 @@
     "eslint-config-next": "16.5.2",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "^4.177.0"
   },
   "packageManager": "pnpm@10.28.0",
   "engines": {

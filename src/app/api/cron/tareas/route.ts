@@ -11,7 +11,7 @@ import { releaseExpiredShopHolds } from "@/modules/shop";
  * 2. Encola los recordatorios de 24 h y 2 h.
  * 3. Manda los mails pendientes y reintenta los que fallaron.
  *
- * La llama la Scheduled Function de Netlify (netlify/functions/tareas.mts) cada 10 min, con
+ * La llama cada 10 min el cron de Cloudflare (worker/index.ts) o el de Netlify (netlify/functions/tareas.mts), con
  * `Authorization: Bearer $CRON_SECRET`. En local, sin CRON_SECRET, queda abierta.
  */
 export const maxDuration = 60;

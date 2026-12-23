@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { io } from "next/cache";
+import { connection } from "next/server";
 import Link from "next/link";
 import { AdminSection } from "@/components/admin/admin-section";
 import { EmptyState } from "@/components/admin/empty-state";
@@ -26,7 +26,7 @@ export default function HorariosPage({ searchParams }: PageProps<"/admin/horario
 
 async function Horarios({ searchParams }: { searchParams: PageProps<"/admin/horarios">["searchParams"] }) {
   const params = await searchParams;
-  await io();
+  await connection();
   const todayYmd = toYmd(new Date());
   const barbers = (await listBarbers()).filter((b) => b.active);
   if (!barbers.length) {

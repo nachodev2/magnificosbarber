@@ -43,3 +43,8 @@ next-env.d.ts
 
 # fotos subidas en desarrollo (sin Netlify Blobs)
 /.uploads
+
+# Cloudflare
+.open-next/
+.wrangler/
+.dev.vars*

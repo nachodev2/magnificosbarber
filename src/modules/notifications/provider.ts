@@ -1,5 +1,8 @@
 import "server-only";
+import net from "node:net";
+import tls from "node:tls";
 import { createTransport, type Transporter } from "nodemailer";
+import { onCloudflare } from "@/lib/cloudflare";
 import { env } from "@/lib/env";
 import { renderEmailHtml } from "./template";
 
@@ -22,6 +25,29 @@ export function mailConfigured() {
 }
 
 let smtp: Transporter | null = null;
+
+function createSmtp(url: string): Transporter {
+  if (!onCloudflare()) return createTransport(url);
+  // Nodemailer resuelve el DNS y se conecta por IP, pero Workers valida el certificado contra el
+  // host al que se conecta. Le pasamos el socket ya abierto por nombre (con smtps://, ya cifrado).
+  return createTransport({
+    url,
+    getSocket(options, callback) {
+      const secured = Boolean(options.secure);
+      const host = options.host ?? "localhost";
+      const port = Number(options.port) || (secured ? 465 : 587);
+      const onError = (error: Error) => callback(error, false);
+      const onConnect = () => {
+        connection.off("error", onError);
+        callback(null, { connection, secured });
+      };
+      const connection: net.Socket = secured
+        ? tls.connect({ host, port, servername: host }, onConnect)
+        : net.connect({ host, port }, onConnect);
+      connection.once("error", onError);
+    },
+  });
+}
 
 /**
  * Manda un mail. Proveedores, en orden: Resend (RESEND_API_KEY, necesita dominio propio
@@ -52,7 +78,7 @@ export async function deliverMail(msg: MailMessage): Promise<{ providerId: strin
   }
 
   if (env.SMTP_URL && env.MAIL_FROM) {
-    smtp ??= createTransport(env.SMTP_URL);
+    smtp ??= createSmtp(env.SMTP_URL);
     try {
       const info = await smtp.sendMail({ from: env.MAIL_FROM, to: msg.to, subject: msg.subject, text: msg.text, html });
       return { providerId: info.messageId ?? null };

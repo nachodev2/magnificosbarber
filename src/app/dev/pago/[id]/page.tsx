@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { io } from "next/cache";
+import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Button, Card, CardDescription, CardHeader, CardTitle, Skeleton } from "@/components/ui";
@@ -26,7 +26,7 @@ export default function DevPagoPage({ params }: PageProps<"/dev/pago/[id]">) {
 }
 
 async function DevPago({ params }: Pick<PageProps<"/dev/pago/[id]">, "params">) {
-  await io();
+  await connection();
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const payment = await getPaymentForDev(id);

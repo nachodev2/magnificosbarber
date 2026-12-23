@@ -239,7 +239,7 @@ export async function uploadProductImage(_prev: FormState, formData: FormData): 
   if (!(file instanceof File) || file.size === 0) return { message: "Elegí una foto" };
   if (!file.type.startsWith("image/")) return { message: "El archivo no es una imagen" };
   if (file.size > MAX_IMAGE_BYTES) return { message: "La foto pesa demasiado (máximo 4 MB)" };
-  if (!storageAvailable()) return { message: "No hay dónde guardar las fotos (se espera Netlify Blobs)." };
+  if (!storageAvailable()) return { message: "No hay dónde guardar las fotos (Workers KV o Netlify Blobs)." };
 
   const [count] = await db
     .select({ n: sql<number>`count(*)`.mapWith(Number), last: max(productImages.sortOrder) })

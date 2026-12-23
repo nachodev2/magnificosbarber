@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { io } from "next/cache";
+import { connection } from "next/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -34,7 +34,7 @@ export default function TurnoPage({ params, searchParams }: PageProps<"/turno/[t
 }
 
 async function TurnoLoader({ params, searchParams }: Pick<PageProps<"/turno/[token]">, "params" | "searchParams">) {
-  await io(); // lee la base y la hora actual: queda fuera del shell estático
+  await connection(); // lee la base y la hora actual: queda fuera del shell estático
   const { token } = await params;
   const { pago } = await searchParams;
   if (!/^[\w-]{20,100}$/.test(token)) notFound();
