@@ -1,4 +1,4 @@
-import { io } from "next/cache";
+import { connection } from "next/server";
 import { requireStaff } from "@/lib/auth/session";
 import { formatDay } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
@@ -14,7 +14,7 @@ const monthFmt = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "shor
 /** Contenido de la agenda. Va dentro de <AdminSection> (lee sesión, hora y searchParams). */
 export async function AgendaSection({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [session, params] = await Promise.all([requireStaff(), searchParams]);
-  await io();
+  await connection();
   const todayYmd = toYmd(new Date());
   const view: AgendaView = params.vista === "semana" ? "semana" : "dia";
   const ymd = isYmd(params.dia) ? params.dia : todayYmd;

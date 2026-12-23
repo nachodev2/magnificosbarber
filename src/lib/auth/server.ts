@@ -2,6 +2,7 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
+import { onCloudflare } from "@/lib/cloudflare";
 import { db, schema } from "@/lib/db";
 import { env } from "@/lib/env";
 
@@ -45,7 +46,11 @@ export const auth = betterAuth({
     max: 100,
     customRules: { "/sign-in/email": { window: 60, max: 5 } },
   },
-  advanced: { cookiePrefix: "mb" },
+  advanced: {
+    cookiePrefix: "mb",
+    // IP para el límite de intentos. cf-connecting-ip la pone Cloudflare y el visitante no la puede falsear.
+    ipAddress: { ipAddressHeaders: [onCloudflare() ? "cf-connecting-ip" : "x-forwarded-for"] },
+  },
   plugins: [nextCookies()], // siempre el último
 });
 

@@ -25,7 +25,7 @@ const schema = z.object({
   RESEND_API_KEY: z.string().optional(),
   SMTP_URL: z.string().optional(),
 
-  // Cron (Netlify Scheduled Function): protege /api/cron/*
+  // Cron (Cloudflare o Netlify): protege /api/cron/*
   CRON_SECRET: z.string().optional(),
 });
 

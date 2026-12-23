@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "magnificosbarber",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "magnificosbarber" }],
+  // El Worker corre al lado de la base (Neon, São Paulo), no al lado del visitante.
+  "placement": { "region": "aws:sa-east-1" },
+  // Fotos de productos. Sin id: el primer deploy crea el namespace y lo enlaza solo.
+  "kv_namespaces": [{ "binding": "FOTOS" }],
+  // Vencidos, recordatorios y cola de mails (worker/index.ts → /api/cron/tareas).
+  "triggers": { "crons": ["*/10 * * * *"] },
+  // Las variables se cargan en el panel de Cloudflare: que un deploy no las borre.
+  "keep_vars": true,
+  "observability": { "enabled": true }
+}

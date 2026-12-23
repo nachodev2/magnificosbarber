@@ -3,6 +3,7 @@
 import { eq, sql } from "drizzle-orm";
 import { headers } from "next/headers";
 import { z } from "zod";
+import { onCloudflare } from "@/lib/cloudflare";
 import { db } from "@/lib/db";
 import { customers } from "@/lib/db/schema";
 import { arPhoneSchema } from "@/lib/phone";
@@ -13,6 +14,8 @@ type Fail = { ok: false; error: string };
 
 async function clientIp() {
   const h = await headers();
+  // En Cloudflare, x-forwarded-for puede venir escrito por el visitante; esta cabecera no.
+  if (onCloudflare()) return h.get("cf-connecting-ip");
   return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
 }
 

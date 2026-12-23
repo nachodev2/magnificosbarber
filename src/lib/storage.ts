@@ -3,11 +3,12 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { getStore } from "@netlify/blobs";
+import { fotosKV, onCloudflare } from "@/lib/cloudflare";
 import { env } from "@/lib/env";
 
 /**
- * Archivos públicos (fotos de productos). En Netlify van a Netlify Blobs (gratis, sin
- * configurar nada); en desarrollo, a la carpeta `.uploads/`. Se sirven desde
+ * Archivos públicos (fotos de productos). En Cloudflare van a Workers KV; en Netlify, a
+ * Netlify Blobs; en desarrollo, a la carpeta `.uploads/`. Se sirven desde
  * /fotos/<clave> (app/fotos/[...key]/route.ts), así la URL no depende del proveedor.
  */
 const PUBLIC_PREFIX = "/fotos/";
@@ -23,7 +24,7 @@ function safeKey(key: string) {
 }
 
 export function storageAvailable() {
-  return onNetlify() || env.NODE_ENV !== "production";
+  return onCloudflare() || onNetlify() || env.NODE_ENV !== "production";
 }
 
 /** Guarda el archivo y devuelve la URL pública (relativa). `name` termina con un sufijo al azar. */
@@ -31,7 +32,9 @@ export async function putPublicFile(name: string, file: File): Promise<string> {
   const dot = name.lastIndexOf(".");
   const key = safeKey(`${name.slice(0, dot)}-${randomBytes(6).toString("hex")}${name.slice(dot)}`);
   const data = await file.arrayBuffer();
-  if (onNetlify()) {
+  if (onCloudflare()) {
+    await fotosKV().put(key, data, { metadata: { contentType: file.type } });
+  } else if (onNetlify()) {
     await store().set(key, data, { metadata: { contentType: file.type } });
   } else if (env.NODE_ENV !== "production") {
     const target = path.join(LOCAL_DIR, key);
@@ -39,13 +42,17 @@ export async function putPublicFile(name: string, file: File): Promise<string> {
     await writeFile(target, Buffer.from(data));
     await writeFile(`${target}.type`, file.type);
   } else {
-    throw new Error("No hay almacenamiento de archivos configurado (se espera Netlify Blobs).");
+    throw new Error("No hay almacenamiento de archivos configurado (Workers KV o Netlify Blobs).");
   }
   return `${PUBLIC_PREFIX}${key}`;
 }
 
 export async function getPublicFile(key: string): Promise<{ data: ArrayBuffer | Buffer; contentType: string } | null> {
   key = safeKey(key);
+  if (onCloudflare()) {
+    const { value, metadata } = await fotosKV().getWithMetadata(key, "arrayBuffer");
+    return value && { data: value, contentType: metadata?.contentType ?? "application/octet-stream" };
+  }
   if (onNetlify()) {
     const found = await store().getWithMetadata(key, { type: "arrayBuffer" });
     if (!found) return null;
@@ -66,7 +73,8 @@ export async function deletePublicFiles(urls: string[]) {
     if (!url.startsWith(PUBLIC_PREFIX)) continue;
     try {
       const key = safeKey(url.slice(PUBLIC_PREFIX.length));
-      if (onNetlify()) await store().delete(key);
+      if (onCloudflare()) await fotosKV().delete(key);
+      else if (onNetlify()) await store().delete(key);
       else await rm(path.join(LOCAL_DIR, key), { force: true }).then(() => rm(path.join(LOCAL_DIR, `${key}.type`), { force: true }));
     } catch (error) {
       console.error("[storage] no se pudo borrar", url, error);

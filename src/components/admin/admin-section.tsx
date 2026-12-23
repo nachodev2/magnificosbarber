@@ -9,7 +9,7 @@ async function Gate({ adminOnly, children }: { adminOnly: boolean; children: Rea
 
 /**
  * Envuelve el contenido de una página del panel: valida la sesión (DAL) dentro de un
- * <Suspense>, como pide Cache Components. Las Server Actions validan por su cuenta.
+ * <Suspense>. Las Server Actions validan por su cuenta.
  *
  *   export default function Page() {
  *     return <AdminSection><ServiciosList /></AdminSection>;

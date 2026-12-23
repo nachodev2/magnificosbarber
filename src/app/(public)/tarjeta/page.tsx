@@ -1,6 +1,6 @@
 import { ArrowLeft, LogOut } from "lucide-react";
 import type { Metadata } from "next";
-import { io } from "next/cache";
+import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Button } from "@/components/ui/button";
@@ -37,7 +37,7 @@ async function TarjetaContent() {
   const session = await getCustomerSession();
   if (!session) return <Acceso program={await getLoyaltyProgram()} />;
 
-  await io(); // la tarjeta usa la hora actual (próximo turno, aviso de ausencia)
+  await connection(); // la tarjeta usa la hora actual (próximo turno, aviso de ausencia)
   const card = await getLoyaltyCard(session.customerId);
   if (!card) return <Acceso program={await getLoyaltyProgram()} />;
 

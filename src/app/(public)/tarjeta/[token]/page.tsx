@@ -1,6 +1,6 @@
 import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
-import { io } from "next/cache";
+import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { buttonClasses } from "@/components/ui/button";
@@ -36,7 +36,7 @@ export default function TarjetaPorLinkPage({ params }: PageProps<"/tarjeta/[toke
 async function TarjetaPorLink({ params }: { params: PageProps<"/tarjeta/[token]">["params"] }) {
   const { token } = await params;
   const customerId = verifyLoyaltyCardToken(token);
-  await io(); // la tarjeta usa la hora actual (próximo turno, aviso de ausencia)
+  await connection(); // la tarjeta usa la hora actual (próximo turno, aviso de ausencia)
   const card = customerId ? await getLoyaltyCard(customerId) : null;
 
   if (!card) {

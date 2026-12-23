@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { io } from "next/cache";
+import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Logo } from "@/components/brand/logo";
@@ -33,7 +33,7 @@ export default function ReservarPage() {
 }
 
 async function BookingLoader() {
-  await io(); // lee la base y la hora actual: queda fuera del shell estático
+  await connection(); // lee la base y la hora actual: queda fuera del shell estático
   const [catalog, customer, settings] = await Promise.all([getBookingCatalog(), getCustomerSession(), getSettings()]);
   const program = await getLoyaltyProgram();
   const freeEligible = customer

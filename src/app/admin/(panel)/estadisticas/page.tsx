@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { io } from "next/cache";
+import { connection } from "next/server";
 import { AdminSection } from "@/components/admin/admin-section";
 import { PageHeader } from "@/components/admin/page-header";
 import { addDays, dayRange, toYmd } from "@/modules/agenda";
@@ -23,7 +23,7 @@ export default function EstadisticasPage({ searchParams }: PageProps<"/admin/est
 async function Estadisticas({ searchParams }: { searchParams: PageProps<"/admin/estadisticas">["searchParams"] }) {
   const { periodo } = await searchParams;
   const period: PeriodKey = typeof periodo === "string" && periodo in PERIODS ? (periodo as PeriodKey) : "30d";
-  await io();
+  await connection();
   const today = toYmd(new Date());
   const { start, end } = dayRange(addDays(today, 1 - PERIODS[period].days), addDays(today, 1));
   const [stats, barbers] = await Promise.all([getStats(start, end), countActiveBarbers()]);
