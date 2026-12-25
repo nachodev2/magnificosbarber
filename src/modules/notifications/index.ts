@@ -7,5 +7,5 @@
  * Proveedor: Resend o SMTP (Gmail). Sin ninguno, fuera de producción los mails salen en la consola.
  */
 export { enqueueMail, enqueueWhatsapp, MAX_ATTEMPTS, processMailQueue, sendMail, type MailInput, type NotificationKind } from "./queue";
-export { deliverWhatsappReminder, whatsappConfigured } from "./whatsapp";
+export { deliverWhatsapp, whatsappConfigured } from "./whatsapp";
 export { deliverMail, mailConfigured, MailDeliveryError } from "./provider";

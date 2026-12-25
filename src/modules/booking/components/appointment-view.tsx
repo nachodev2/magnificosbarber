@@ -107,7 +107,7 @@ export function AppointmentView({
   const headline = waitingPayment
     ? "Confirmando tu pago"
     : showTransfer
-      ? transfer.reported
+      ? transfer.reportedAt
         ? "Esperando tu transferencia"
         : "Transferí para confirmar"
       : a.status === "confirmado" && a.isFree ? "Corte gratis confirmado" : HEADLINES[a.status];
@@ -160,7 +160,7 @@ export function AppointmentView({
 
       {showTransfer ? (
         <motion.div variants={fadeUp}>
-          <TransferPanel data={transfer} whatsappUrl={whatsappUrl} report={report} check={check} />
+          <TransferPanel what="turno" data={transfer} whatsappUrl={whatsappUrl} report={report} check={check} />
         </motion.div>
       ) : null}
 

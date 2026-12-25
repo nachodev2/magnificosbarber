@@ -15,13 +15,16 @@ export type TransferData = {
   holder: string;
   /** Monto exacto a transferir, en centavos. */
   dueCents: number;
-  reported: boolean;
+  /** Cuándo avisó que transfirió (ISO). null si todavía no. */
+  reportedAt: string | null;
   /** Hasta cuándo se guarda el lugar (ISO). */
   holdUntil: string;
   /** El sistema busca el ingreso solo; si no, lo confirma el local. */
   automatic: boolean;
 };
 
+/** Lo que se espera antes de decir que no se pudo verificar. Se sigue buscando igual. */
+const GIVE_UP_MS = 60_000;
 const CHECK_MS = 10_000;
 /** Después de esto deja de preguntar: el cron sigue buscando. */
 const MAX_CHECKS = 90;
@@ -32,11 +35,14 @@ const MAX_CHECKS = 90;
  */
 export function TransferPanel({
   data,
+  what,
   whatsappUrl,
   report,
   check,
 }: {
   data: TransferData;
+  /** Qué se confirma con el pago. */
+  what: "turno" | "pedido";
   whatsappUrl: string | null;
   report: () => Promise<{ ok: true } | { ok: false; error: string }>;
   check: () => Promise<{ settled: boolean }>;
@@ -45,6 +51,14 @@ export function TransferPanel({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [checks, setChecks] = useState(0);
+  const [unverified, setUnverified] = useState(false);
+
+  useEffect(() => {
+    if (!data.reportedAt) return;
+    const left = GIVE_UP_MS - (Date.now() - Date.parse(data.reportedAt));
+    const t = setTimeout(() => setUnverified(true), Math.min(GIVE_UP_MS, Math.max(0, left)));
+    return () => clearTimeout(t);
+  }, [data.reportedAt]);
 
   // Solo con la pantalla a la vista: mientras está en la app del banco no hace falta preguntar.
   useEffect(() => {
@@ -92,7 +106,34 @@ export function TransferPanel({
       </p>
 
       <AnimatePresence mode="wait" initial={false}>
-        {data.reported ? (
+        {data.reportedAt && (unverified || !data.automatic) ? (
+          <motion.div
+            key="a-mano"
+            variants={fadeUp}
+            initial="hidden"
+            animate="show"
+            exit="exit"
+            role="status"
+            className="flex flex-col gap-3 rounded-lg bg-surface-sunken p-4 text-body text-ink"
+          >
+            {data.automatic ? (
+              <>
+                <p className="text-title">No pudimos verificar el pago</p>
+                <p>Puede ser por una de estas dos causas:</p>
+                <ol className="flex list-decimal flex-col gap-2 pl-5">
+                  <li>Transferiste un monto que no era el exacto, con los centavos.</li>
+                  <li>La transferencia todavía no impactó en la cuenta.</li>
+                </ol>
+              </>
+            ) : (
+              <p className="text-title">Recibimos tu aviso</p>
+            )}
+            <p>
+              {data.automatic ? "En cualquiera de los dos casos, lo" : "Lo"} revisamos a mano y te avisamos por WhatsApp cuando tu {what} quede
+              confirmado. No hace falta que vuelvas a transferir.
+            </p>
+          </motion.div>
+        ) : data.reportedAt ? (
           <motion.p
             key="buscando"
             variants={fadeUp}
@@ -103,9 +144,7 @@ export function TransferPanel({
             className="flex items-start gap-3 rounded-lg bg-surface-sunken p-4 text-body text-ink"
           >
             <Spinner className="mt-0.5 shrink-0" />
-            {data.automatic
-              ? "Estamos esperando que entre la transferencia. Suele tardar unos minutos y podés cerrar esta pantalla."
-              : "Avisamos que transferiste. Te lo confirmamos apenas veamos la plata en la cuenta."}
+            Estamos buscando tu transferencia. Suele tardar menos de un minuto.
           </motion.p>
         ) : (
           <motion.div key="avisar" variants={fadeUp} initial="hidden" animate="show" exit="exit" className="flex flex-col gap-2">

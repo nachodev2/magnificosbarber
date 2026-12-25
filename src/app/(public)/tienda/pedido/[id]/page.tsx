@@ -55,7 +55,7 @@ async function Order({
               cbu: settings.transfer_cbu,
               holder: settings.transfer_holder,
               dueCents: transferDueCents(payment),
-              reported: payment.reportedAt !== null,
+              reportedAt: payment.reportedAt?.toISOString() ?? null,
               holdUntil: order.holdExpiresAt.toISOString(),
               automatic,
             }

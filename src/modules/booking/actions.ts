@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { paymentHandlers } from "@/app/api/webhooks/mercadopago/handlers";
 import { destroyCustomerSession, getCustomerSession } from "@/modules/otp/session";
-import { reconcileTransfers } from "@/modules/payments";
+import { markConfirmationSeen, reconcileTransfers } from "@/modules/payments";
 import { getAvailability, getBookingCatalog } from "./queries";
 import { getAppointmentDetails } from "./details";
 import { cancelByToken, createBooking, type BookingResult } from "./reserve";
@@ -94,7 +94,9 @@ export async function checkTransferAction(token: string): Promise<{ settled: boo
   if (!parsed.success) return { settled: false };
   await lookForTransfers();
   const a = await getAppointmentDetails({ token: parsed.data });
-  return { settled: Boolean(a) && a!.status !== "pendiente_pago" };
+  if (!a || a.status === "pendiente_pago") return { settled: false };
+  if (a.status === "confirmado") await markConfirmationSeen({ kind: "sena", appointmentId: a.leadId });
+  return { settled: true };
 }
 
 async function lookForTransfers() {
