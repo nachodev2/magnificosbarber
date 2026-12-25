@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/auth/session";
@@ -9,7 +9,7 @@ import { appointments, auditLog, customers } from "@/lib/db/schema";
 import { canTransition, type AppointmentStatus } from "@/modules/appointments/status";
 import { type ActionState, failure, success } from "@/modules/catalog/action-state";
 import { idSchema } from "@/modules/catalog/schemas";
-import { getAppointmentDetails, getRescheduleAvailability, hasPaidDeposit, rescheduleAppointment } from "@/modules/booking";
+import { getAppointmentDetails, getRescheduleAvailability, groupFilter, hasPaidDeposit, rescheduleAppointment } from "@/modules/booking";
 import { recordFinishedAppointment, recordNoShow } from "@/modules/loyalty";
 import { flushMailQueue, queueCustomerMail } from "./notify";
 import { barberIdForUser } from "./queries";
@@ -21,6 +21,8 @@ type Locked = {
   startsAt: Date;
   startedAt: Date | null;
   isFree: boolean;
+  groupId: string | null;
+  guestNumber: number;
   depositArs: number;
   customerPhone: string;
   customerEmail: string | null;
@@ -40,6 +42,8 @@ async function lockAppointment(tx: Tx, id: string): Promise<Locked | undefined> 
       startsAt: appointments.startsAt,
       startedAt: appointments.startedAt,
       isFree: appointments.isFree,
+      groupId: appointments.groupId,
+      guestNumber: appointments.guestNumber,
       depositArs: appointments.depositArs,
       customerPhone: customers.phone,
       customerEmail: customers.email,
@@ -98,9 +102,9 @@ export async function finishAppointment(id: string): Promise<ActionState> {
     if (!canTransition(appt.status, "finalizado")) return failure("Primero tocá “Empezar corte”.");
     const finishedAt = new Date();
     await tx.update(appointments).set({ status: "finalizado", finishedAt }).where(eq(appointments.id, appt.id));
-    await recordFinishedAppointment(appt.id, tx);
+    const { kind, applied } = await recordFinishedAppointment(appt.id, tx);
     await tx.insert(auditLog).values({ actorId: session.user.id, action: "finalizar", entity: "appointment", entityId: appt.id });
-    return success(appt.isFree ? "Corte gratis canjeado." : "Corte finalizado y sumado a la tarjeta.");
+    return success(appt.isFree ? "Corte gratis canjeado." : kind === "corte" && applied ? "Corte finalizado y sumado a la tarjeta." : "Turno finalizado.");
   });
   revalidateAgenda();
   return result;
@@ -120,7 +124,7 @@ export async function markNoShow(id: string): Promise<ActionState> {
     const { lostFree } = await recordNoShow(appt.id, tx);
     if (lostFree) await queueCustomerMail(tx, "corte_gratis_perdido", appt);
     await tx.insert(auditLog).values({ actorId: session.user.id, action: "ausente", entity: "appointment", entityId: appt.id, data: { lostFree } });
-    return success(lostFree ? "Marcado como ausente. Perdió el beneficio de la tarjeta y le avisamos por mail." : "Marcado como ausente.");
+    return success(lostFree ? "Marcado como ausente. Perdió el beneficio de la tarjeta." : "Marcado como ausente.");
   });
   flushMailQueue();
   revalidateAgenda();
@@ -138,10 +142,9 @@ export async function cancelAppointment(id: string): Promise<ActionState> {
     // Regla del negocio: un turno con la seña pagada no se cancela, se reprograma.
     if (hasPaidDeposit(appt)) return failure("Los turnos con seña no se cancelan: reprogramalo.");
     if (!canTransition(appt.status, "cancelado")) return failure("Este turno ya no se puede cancelar.");
-    await tx
-      .update(appointments)
-      .set({ status: "cancelado", cancelledAt: new Date(), cancelledBy: "admin" })
-      .where(eq(appointments.id, appt.id));
+    // Sin pagar, el grupo se cancela entero: una sola transferencia cubre a todos.
+    const which = appt.status === "pendiente_pago" ? and(groupFilter(appt), eq(appointments.status, "pendiente_pago")) : eq(appointments.id, appt.id);
+    await tx.update(appointments).set({ status: "cancelado", cancelledAt: new Date(), cancelledBy: "admin", holdExpiresAt: null }).where(which);
     if (appt.status === "confirmado") await queueCustomerMail(tx, "turno_cancelado", appt);
     await tx.insert(auditLog).values({ actorId: session.user.id, action: "cancelar", entity: "appointment", entityId: appt.id });
     return success("Turno cancelado. El horario quedó libre.");
@@ -172,7 +175,7 @@ export async function getRescheduleSlots(id: string, input: z.input<typeof slots
   }));
 }
 
-/** Reprograma un turno confirmado. Le avisa al cliente por mail con el nuevo horario. */
+/** Reprograma un turno confirmado. Si el cliente tiene mail, le llega el nuevo horario. */
 export async function rescheduleFromAgenda(id: string, startsAt: string): Promise<ActionState> {
   const { session, appointmentId, ownBarberId } = await guard(id);
   const when = z.iso.datetime().safeParse(startsAt);
@@ -182,5 +185,5 @@ export async function rescheduleFromAgenda(id: string, startsAt: string): Promis
 
   const res = await rescheduleAppointment({ id: appointmentId }, new Date(when.data), { kind: "staff", userId: session.user.id });
   revalidateAgenda();
-  return res.ok ? success("Turno reprogramado. Le avisamos al cliente por mail.") : failure(res.error);
+  return res.ok ? success(appt.customerEmail ? "Turno reprogramado. Le avisamos al cliente por mail." : "Turno reprogramado. Avisale al cliente por WhatsApp.") : failure(res.error);
 }

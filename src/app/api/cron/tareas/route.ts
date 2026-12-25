@@ -1,17 +1,20 @@
 import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { env } from "@/lib/env";
-import { expireStaleHolds, queueAppointmentReminders } from "@/modules/booking";
+import { expireStaleHolds, notifyUnseenTransfers, queueAppointmentReminders } from "@/modules/booking";
+import { paymentHandlers } from "@/app/api/webhooks/mercadopago/handlers";
 import { processMailQueue } from "@/modules/notifications";
+import { reconcileTransfers } from "@/modules/payments";
 import { releaseExpiredShopHolds } from "@/modules/shop";
 
 /**
  * Tareas periódicas (idempotentes, se puede llamar seguido):
+ * 0. Busca transferencias recibidas y confirma lo que coincide (antes de liberar nada).
  * 1. Libera turnos con la seña sin pagar y pedidos de la tienda con el stock vencido.
  * 2. Encola los recordatorios de 24 h y 2 h.
  * 3. Manda los mails pendientes y reintenta los que fallaron.
  *
- * La llama la Scheduled Function de Netlify (netlify/functions/tareas.mts) cada 10 min, con
+ * La llama cada 10 min el cron de Cloudflare (worker/index.ts) o el de Netlify (netlify/functions/tareas.mts), con
  * `Authorization: Bearer $CRON_SECRET`. En local, sin CRON_SECRET, queda abierta.
  */
 export const maxDuration = 60;
@@ -37,6 +40,8 @@ export async function GET(request: NextRequest) {
     }
   };
 
+  await step("transferencias", () => reconcileTransfers(paymentHandlers, { force: true }));
+  await step("transferenciasSinVer", () => notifyUnseenTransfers());
   await step("turnosVencidos", () => expireStaleHolds());
   await step("pedidosVencidos", () => releaseExpiredShopHolds());
   await step("recordatorios", () => queueAppointmentReminders());

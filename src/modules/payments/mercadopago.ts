@@ -79,6 +79,58 @@ export function getMpPayment(id: string) {
   return mp<MpPayment>(`/v1/payments/${encodeURIComponent(id)}`);
 }
 
+/** Ingreso de plata a la cuenta que no es un cobro nuestro de Checkout Pro. */
+export type IncomingTransfer = { id: string; amount: number; date: Date };
+
+type MpSearchItem = MpPayment & {
+  date_created: string;
+  collector_id?: number | null;
+  collector?: { id?: number | string | null } | null;
+};
+
+const PAGE = 100;
+const MAX_PAGES = 5;
+const OUR_REFERENCE = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i;
+
+let accountId: string | null = null;
+async function getAccountId() {
+  accountId ??= String((await mp<{ id: number }>("/users/me")).id);
+  return accountId;
+}
+
+/**
+ * Transferencias recibidas en la cuenta (al alias o CVU) desde una fecha.
+ * MP no informa quién transfirió desde un banco: solo sirven el monto y la hora.
+ * https://www.mercadopago.com.ar/developers/es/reference/payments/_payments_search/get
+ */
+export async function listIncomingTransfers(since: Date): Promise<IncomingTransfer[]> {
+  const me = await getAccountId();
+  const result: IncomingTransfer[] = [];
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const query = new URLSearchParams({
+      range: "date_created",
+      begin_date: since.toISOString(),
+      end_date: new Date(Date.now() + 60_000).toISOString(),
+      status: "approved",
+      sort: "date_created",
+      criteria: "desc",
+      limit: String(PAGE),
+      offset: String(page * PAGE),
+    });
+    const { results = [] } = await mp<{ results?: MpSearchItem[] }>(`/v1/payments/search?${query}`);
+    for (const p of results) {
+      const collector = p.collector_id ?? p.collector?.id;
+      // Solo lo que entró a esta cuenta: las transferencias que hace el dueño también aparecen.
+      if (collector == null || String(collector) !== me) continue;
+      if (p.status !== "approved" || p.currency_id !== "ARS") continue;
+      if (p.external_reference && OUR_REFERENCE.test(p.external_reference)) continue;
+      result.push({ id: String(p.id), amount: p.transaction_amount, date: new Date(p.date_approved ?? p.date_created) });
+    }
+    if (results.length < PAGE) break;
+  }
+  return result;
+}
+
 /** URL de pago a partir del id de la preferencia (para volver a pagar desde el link del turno). */
 export function checkoutUrl(preferenceId: string) {
   return `https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=${encodeURIComponent(preferenceId)}`;

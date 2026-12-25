@@ -71,6 +71,13 @@
       "when": 1797480270370,
       "tag": "0009_recargo-mercadopago",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798232936369,
+      "tag": "0010_transferencia-y-acompanantes",
+      "breakpoints": true
     }
   ]
 }

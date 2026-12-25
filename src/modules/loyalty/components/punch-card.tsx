@@ -44,8 +44,8 @@ export function PunchCard({
   const number = formatCustomerNumber(holder.number);
   const since = formatMonthYear(holder.memberSince);
   const summary = freeReady
-    ? `Tarjeta completa: ${total} de ${total} sellos. Tu próximo corte tiene ${reward}.`
-    : `${stamps} de ${total} sellos. Te faltan ${remaining} para el ${reward}.`;
+    ? `Tarjeta completa: ${total} de ${total} sellos. Beneficio: ${reward}.`
+    : `${stamps} de ${total} sellos. Te faltan ${remaining}. Beneficio: ${reward}.`;
   // Con más de 7 cortes los agujeros van en dos filas para que entren en la tarjeta.
   const twoRows = total + 1 > 8;
 
@@ -200,7 +200,7 @@ function RewardSlot({
       )}
     >
       <span className="font-display text-[0.8125rem] font-extrabold">
-        {program.reward === "corte_gratis" ? `${position}º` : `−${program.discountPercent}%`}
+        {program.reward === "descuento" ? `−${program.discountPercent}%` : `${position}º`}
       </span>
     </motion.div>
   );

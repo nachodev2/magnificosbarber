@@ -1,6 +1,6 @@
 import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
-import { io } from "next/cache";
+import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { buttonClasses } from "@/components/ui/button";
@@ -36,7 +36,7 @@ export default function TarjetaPorLinkPage({ params }: PageProps<"/tarjeta/[toke
 async function TarjetaPorLink({ params }: { params: PageProps<"/tarjeta/[token]">["params"] }) {
   const { token } = await params;
   const customerId = verifyLoyaltyCardToken(token);
-  await io(); // la tarjeta usa la hora actual (próximo turno, aviso de ausencia)
+  await connection(); // la tarjeta usa la hora actual (próximo turno, aviso de ausencia)
   const card = customerId ? await getLoyaltyCard(customerId) : null;
 
   if (!card) {
@@ -46,7 +46,7 @@ async function TarjetaPorLink({ params }: { params: PageProps<"/tarjeta/[token]"
           <p className="text-overline text-ink-muted">Tarjeta de cortes</p>
           <h1 className="text-display-l text-ink">Este link no anda</h1>
           <p className="text-body text-ink-muted">
-            Puede que esté incompleto o que ya no sea válido. Entrá con tu celular y te mandamos un código.
+            Puede que esté incompleto o que ya no sea válido. Entrá con tu celular.
           </p>
         </div>
         <Link href="/tarjeta" className={buttonClasses({ size: "lg", block: true })}>

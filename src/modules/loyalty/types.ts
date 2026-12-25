@@ -22,7 +22,8 @@ export type NextAppointment = {
   barberName: string;
   isFree: boolean;
   discountPercent: number;
+  rewardText: string | null;
   status: "pendiente_pago" | "confirmado";
-  /** Link privado del turno (ver, pagar la seña o reprogramar). */
-  manageUrl: string;
+  /** Link privado del turno (ver, pagar la seña o reprogramar). null si entró solo con el celular. */
+  manageUrl: string | null;
 };

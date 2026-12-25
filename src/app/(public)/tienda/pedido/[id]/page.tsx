@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getSettings } from "@/lib/settings";
-import { checkoutUrl } from "@/modules/payments";
+import { autoConfirmActive, checkoutUrl, getTransferPayment, transferDueCents } from "@/modules/payments";
 import { OrderView } from "@/modules/shop/components/order-view";
 import { ShopHeader } from "@/modules/shop/components/shop-header";
 import { getOrder, getOrderPreferenceId } from "@/modules/shop/queries";
@@ -34,7 +34,13 @@ async function Order({
   await connection();
   const [{ id }, { estado }] = await Promise.all([params, searchParams]);
   if (!z.uuid().safeParse(id).success) notFound();
-  const [order, preferenceId, settings] = await Promise.all([getOrder(id), getOrderPreferenceId(id), getSettings()]);
+  const [order, preferenceId, settings, payment, automatic] = await Promise.all([
+    getOrder(id),
+    getOrderPreferenceId(id),
+    getSettings(),
+    getTransferPayment({ kind: "tienda", orderId: id }),
+    autoConfirmActive(),
+  ]);
   if (!order) notFound();
 
   return (
@@ -42,6 +48,19 @@ async function Order({
       order={order}
       returnState={typeof estado === "string" ? estado : undefined}
       payUrl={preferenceId ? checkoutUrl(preferenceId) : null}
+      transfer={
+        payment?.status === "pending" && order.holdExpiresAt
+          ? {
+              alias: settings.transfer_alias,
+              cbu: settings.transfer_cbu,
+              holder: settings.transfer_holder,
+              dueCents: transferDueCents(payment),
+              reported: payment.reportedAt !== null,
+              holdUntil: order.holdExpiresAt.toISOString(),
+              automatic,
+            }
+          : null
+      }
       whatsappPhone={settings.whatsapp_phone}
     />
   );

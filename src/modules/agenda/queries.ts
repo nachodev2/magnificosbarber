@@ -1,7 +1,8 @@
 import "server-only";
-import { and, asc, eq, gte, lt, ne } from "drizzle-orm";
+import { and, asc, eq, gte, lt, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { appointments, barbers, customers, services } from "@/lib/db/schema";
+import { manageUrl } from "@/modules/booking";
 import { dayRange } from "./time";
 
 /** Barbero vinculado al usuario del panel (para que un barbero vea solo lo suyo). */
@@ -23,6 +24,17 @@ export async function listAppointments(fromYmd: string, toYmdExclusive: string, 
       status: appointments.status,
       isFree: appointments.isFree,
       discountPercent: appointments.discountPercent,
+      rewardText: appointments.rewardText,
+      groupId: appointments.groupId,
+      guestNumber: appointments.guestNumber,
+      /** Transferencia de la reserva que todavía no se confirmó (la paga el titular por todos). */
+      pendingTransferId: sql<string | null>`(
+        select p.id from payments p
+        join appointments lead on lead.id = p.appointment_id
+        where p.method = 'transferencia' and p.status = 'pending' and lead.guest_number = 0
+          and (lead.id = ${appointments.id} or lead.group_id = ${appointments.groupId})
+        limit 1
+      )`,
       priceArs: appointments.priceArs,
       depositArs: appointments.depositArs,
       startedAt: appointments.startedAt,
@@ -31,6 +43,7 @@ export async function listAppointments(fromYmd: string, toYmdExclusive: string, 
       customerId: customers.id,
       customerName: customers.name,
       customerPhone: customers.phone,
+      customerHasMail: sql<boolean>`${customers.email} is not null`,
       serviceName: services.name,
       serviceDurationMin: services.durationMin,
       barberId: barbers.id,
@@ -61,6 +74,7 @@ export function serializeAppointment(a: AgendaAppointment) {
     endsAt: a.endsAt.toISOString(),
     startedAt: a.startedAt?.toISOString() ?? null,
     finishedAt: a.finishedAt?.toISOString() ?? null,
+    manageUrl: manageUrl(a.id, true),
   };
 }
 

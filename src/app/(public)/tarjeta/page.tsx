@@ -1,14 +1,13 @@
 import { ArrowLeft, LogOut } from "lucide-react";
 import type { Metadata } from "next";
-import { io } from "next/cache";
+import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Button } from "@/components/ui/button";
-import { getLoyaltyCard, getLoyaltyCardPath, getLoyaltyProgram, programSummary, type LoyaltyProgram } from "@/modules/loyalty";
-import { CopyLinkButton } from "@/modules/loyalty/components/copy-link-button";
+import { getLoyaltyCard, getLoyaltyProgram, programSummary, type LoyaltyProgram } from "@/modules/loyalty";
 import { LoyaltyCardSkeleton, LoyaltyCardView } from "@/modules/loyalty/components/loyalty-card-view";
 import { getCustomerSession } from "@/modules/otp";
-import { PhoneVerification } from "@/modules/otp/components/phone-verification";
+import { CustomerIdentify } from "@/modules/otp/components/customer-identify";
 import { salirDeLaTarjeta } from "./actions";
 
 export const metadata: Metadata = {
@@ -37,8 +36,8 @@ async function TarjetaContent() {
   const session = await getCustomerSession();
   if (!session) return <Acceso program={await getLoyaltyProgram()} />;
 
-  await io(); // la tarjeta usa la hora actual (próximo turno, aviso de ausencia)
-  const card = await getLoyaltyCard(session.customerId);
+  await connection(); // la tarjeta usa la hora actual (próximo turno, aviso de ausencia)
+  const card = await getLoyaltyCard(session.customerId, { limited: true });
   if (!card) return <Acceso program={await getLoyaltyProgram()} />;
 
   return (
@@ -47,22 +46,14 @@ async function TarjetaContent() {
       <LoyaltyCardView
         card={card}
         footer={
-          <section aria-labelledby="link-privado" className="flex flex-col gap-3 border-t border-line pt-8">
-            <div className="flex flex-col gap-1">
-              <h2 id="link-privado" className="text-title text-ink">
-                Entrá sin código la próxima vez
-              </h2>
-              <p className="text-body text-ink-muted">
-                Guardá tu link privado en favoritos. Es solo tuyo: no lo compartas.
-              </p>
-            </div>
-            <CopyLinkButton path={getLoyaltyCardPath(session.customerId)} />
+          <section aria-label="Salir" className="flex flex-col gap-2 border-t border-line pt-8">
             <form action={salirDeLaTarjeta}>
               <Button type="submit" variant="ghost" block className="text-ink-muted">
                 <LogOut aria-hidden="true" className="size-4" />
-                Salir en este celular
+                Salir
               </Button>
             </form>
+            <p className="text-center text-caption text-ink-muted">En este celular no queda nada guardado.</p>
           </section>
         }
       />
@@ -81,11 +72,11 @@ function Acceso({ program }: { program: LoyaltyProgram }) {
           en el celu
         </h1>
         <p className="text-body text-ink-muted">
-          {programSummary(program)}. Poné tu celular y te mandamos un código por mail: sin
-          contraseña ni cuenta.
+          {programSummary(program)}. Poné tu celular y la ves: sin contraseña ni
+          cuenta.
         </p>
       </div>
-      <PhoneVerification submitLabel="Ver mi tarjeta" />
+      <CustomerIdentify submitLabel="Ver mi tarjeta" />
     </div>
   );
 }

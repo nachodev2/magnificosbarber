@@ -46,6 +46,8 @@ async function loadAppointment(tx: Tx, appointmentId: string) {
       status: appointments.status,
       isFree: appointments.isFree,
       discountPercent: appointments.discountPercent,
+      rewardText: appointments.rewardText,
+      guestNumber: appointments.guestNumber,
       countsForLoyalty: services.countsForLoyalty,
     })
     .from(appointments)
@@ -56,9 +58,9 @@ async function loadAppointment(tx: Tx, appointmentId: string) {
   return row;
 }
 
-/** El turno canjea el beneficio de la tarjeta (corte gratis o descuento). */
-function usesReward(appt: { isFree: boolean; discountPercent: number }) {
-  return appt.isFree || appt.discountPercent > 0;
+/** El turno canjea el beneficio de la tarjeta (corte gratis, descuento o regalo). */
+function usesReward(appt: { isFree: boolean; discountPercent: number; rewardText: string | null }) {
+  return appt.isFree || appt.discountPercent > 0 || appt.rewardText !== null;
 }
 
 export type FinishedResult =
@@ -90,7 +92,8 @@ export async function recordFinishedAppointment(appointmentId: string, tx?: Tx):
       return { kind: "canje", applied, balance: await getLoyaltyBalance(appt.customerId, t) };
     }
 
-    if (appt.countsForLoyalty) {
+    // Los acompañantes no suman: son cortes de otra persona.
+    if (appt.countsForLoyalty && appt.guestNumber === 0) {
       const applied = await insertAppointmentEntry(t, {
         customerId: appt.customerId,
         appointmentId: id,

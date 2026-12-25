@@ -1,114 +1,79 @@
 "use server";
 
-import { eq, sql } from "drizzle-orm";
+import { and, count, eq, gt, isNull, lt } from "drizzle-orm";
 import { headers } from "next/headers";
 import { z } from "zod";
+import { onCloudflare } from "@/lib/cloudflare";
 import { db } from "@/lib/db";
-import { customers } from "@/lib/db/schema";
+import { customerSessions, customers, otpCodes } from "@/lib/db/schema";
 import { arPhoneSchema } from "@/lib/phone";
-import { checkCode, requestCode } from "./service";
-import { createCustomerSession, destroyCustomerSession, requireCustomer, type CustomerSession } from "./session";
+import { publicName } from "./name";
+import { createCustomerSession, destroyCustomerSession, type CustomerSession } from "./session";
 
-type Fail = { ok: false; error: string };
+/** Intentos por hora desde una conexión: frena a quien prueba números o crea clientes falsos. */
+const MAX_PER_IP_PER_HOUR = 30;
 
 async function clientIp() {
   const h = await headers();
+  // En Cloudflare, x-forwarded-for puede venir escrito por el visitante; esta cabecera no.
+  if (onCloudflare()) return h.get("cf-connecting-ip");
   return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
 }
 
-const personName = z
-  .string()
-  .trim()
-  .min(2, "Completá este dato.")
-  .max(40, "Es demasiado largo.")
-  .regex(/^[\p{L}\p{M}' .-]+$/u, "Usá solo letras.");
-
-const requestSchema = z.object({
+const identifySchema = z.object({
   phone: arPhoneSchema,
-  profile: z
-    .object({
-      firstName: personName,
-      lastName: personName,
-      email: z.string().trim().toLowerCase().pipe(z.email("Revisá el mail.")),
-    })
-    .optional(),
-});
-
-/**
- * Paso 1: manda el código al mail del cliente. La primera vez devuelve `needsProfile` y el
- * formulario pide nombre, apellido y mail antes de mandarlo.
- */
-export async function requestOtp(input: {
-  phone: string;
-  profile?: { firstName: string; lastName: string; email: string };
-}): Promise<{ ok: true; phone: string; emailHint: string } | { ok: false; needsProfile: true; phone: string; name: string | null } | Fail> {
-  const parsed = requestSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  const { phone, profile } = parsed.data;
-  const result = await requestCode(
-    phone,
-    await clientIp(),
-    profile && { name: `${profile.firstName} ${profile.lastName}`, email: profile.email },
-  );
-  if (result.ok) return { ok: true, phone, emailHint: result.emailHint };
-  if ("needsProfile" in result) return { ...result, phone };
-  return result;
-}
-
-const verifySchema = z.object({
-  phone: arPhoneSchema,
-  code: z.string().trim().regex(/^\d{4,8}$/, "El código son solo números."),
-});
-
-/** Paso 2: valida el código, crea (o encuentra) al cliente y abre la sesión. */
-export async function verifyOtp(input: { phone: string; code: string }): Promise<{ ok: true; customer: CustomerSession } | Fail> {
-  const parsed = verifySchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  const { phone, code } = parsed.data;
-
-  const result = await checkCode(phone, code);
-  if (!result.ok) return result;
-
-  // El mail y el nombre de la primera vez se guardan recién ahora, con el código validado.
-  // Si el cliente ya tenía, no se pisan.
-  const [customer] = await db
-    .insert(customers)
-    .values({ phone, email: result.email, name: result.name })
-    .onConflictDoUpdate({
-      target: customers.phone,
-      set: {
-        email: sql`coalesce(${customers.email}, excluded.email)`,
-        name: sql`coalesce(${customers.name}, excluded.name)`,
-        updatedAt: new Date(),
-      },
-    })
-    .returning({ customerId: customers.id, phone: customers.phone, name: customers.name });
-
-  await createCustomerSession(customer.customerId);
-  return { ok: true, customer };
-}
-
-const nameSchema = z.object({
   name: z
     .string()
     .trim()
     .min(2, "Poné tu nombre.")
-    .max(60, "Usá un nombre más corto.")
-    .regex(/^[\p{L}\p{M}' .-]+$/u, "Usá solo letras."),
+    .max(80, "Usá un nombre más corto.")
+    .regex(/^[\p{L}\p{M}' .-]+$/u, "Usá solo letras.")
+    .optional(),
 });
 
-/** Cambia el nombre del cliente con sesión (por si lo escribió mal). */
-export async function setCustomerName(input: { name: string }): Promise<{ ok: true; customer: CustomerSession } | Fail> {
-  const parsed = nameSchema.safeParse(input);
+export type IdentifyResult =
+  | { ok: true; customer: CustomerSession }
+  /** Primera vez: falta el nombre. */
+  | { ok: false; needsName: true; phone: string }
+  | { ok: false; error: string };
+
+/**
+ * Identifica al cliente con su celular, sin código. La primera vez pide el nombre y lo guarda.
+ * Si el celular ya tiene nombre no se pisa: nadie puede renombrar a otro cliente.
+ */
+export async function identifyCustomer(input: { phone: string; name?: string }): Promise<IdentifyResult> {
+  const parsed = identifySchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
-  let session: CustomerSession;
-  try {
-    session = await requireCustomer();
-  } catch {
-    return { ok: false, error: "Tu sesión venció. Verificá tu teléfono de nuevo." };
+  const { phone, name } = parsed.data;
+
+  const ip = await clientIp();
+  if (ip) {
+    const hourAgo = new Date(Date.now() - 60 * 60_000);
+    const [recent] = await db
+      .select({ n: count() })
+      .from(otpCodes)
+      .where(and(eq(otpCodes.ip, ip), gt(otpCodes.createdAt, hourAgo)));
+    if (recent.n >= MAX_PER_IP_PER_HOUR) {
+      return { ok: false, error: "Demasiados intentos desde esta conexión. Probá más tarde." };
+    }
+    await db.insert(otpCodes).values({ phone, ip, expiresAt: new Date() });
   }
-  await db.update(customers).set({ name: parsed.data.name }).where(eq(customers.id, session.customerId));
-  return { ok: true, customer: { ...session, name: parsed.data.name } };
+
+  const columns = { customerId: customers.id, phone: customers.phone, name: customers.name };
+  let [customer] = await db.select(columns).from(customers).where(eq(customers.phone, phone));
+  if (!customer?.name) {
+    if (!name) return { ok: false, needsName: true, phone };
+    if (customer) {
+      await db.update(customers).set({ name }).where(and(eq(customers.id, customer.customerId), isNull(customers.name)));
+    } else {
+      await db.insert(customers).values({ phone, name }).onConflictDoNothing({ target: customers.phone });
+    }
+    [customer] = await db.select(columns).from(customers).where(eq(customers.phone, phone));
+  }
+
+  await db.delete(customerSessions).where(lt(customerSessions.expiresAt, new Date()));
+  await createCustomerSession(customer.customerId);
+  return { ok: true, customer: { ...customer, name: customer.name && publicName(customer.name) } };
 }
 
 export async function signOutCustomer(): Promise<void> {

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { io } from "next/cache";
+import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Logo } from "@/components/brand/logo";
@@ -9,6 +9,7 @@ import { BookingFlow } from "@/modules/booking/components/booking-flow";
 import { getBookingCatalog, hasActiveRewardAppointment } from "@/modules/booking/queries";
 import { canRedeemFree, getLoyaltyProgram } from "@/modules/loyalty";
 import { getCustomerSession } from "@/modules/otp";
+import { availablePaymentMethods } from "@/modules/payments";
 
 export const metadata: Metadata = {
   title: "Sacar turno",
@@ -33,7 +34,7 @@ export default function ReservarPage() {
 }
 
 async function BookingLoader() {
-  await io(); // lee la base y la hora actual: queda fuera del shell estático
+  await connection(); // lee la base y la hora actual: queda fuera del shell estático
   const [catalog, customer, settings] = await Promise.all([getBookingCatalog(), getCustomerSession(), getSettings()]);
   const program = await getLoyaltyProgram();
   const freeEligible = customer
@@ -43,11 +44,12 @@ async function BookingLoader() {
     <BookingFlow
       services={catalog.services}
       barbers={catalog.barbers}
-      initialCustomer={customer}
       freeEligible={freeEligible}
       program={program}
       rescheduleNoticeMinutes={settings.booking_reschedule_notice_minutes}
       allowFullPayment={settings.booking_allow_full_payment}
+      paymentMethods={availablePaymentMethods(settings)}
+      maxCompanions={settings.booking_max_companions}
       mpSurchargePercent={settings.mp_surcharge_percent}
       windowDays={Math.min(settings.booking_window_days, 31)}
     />

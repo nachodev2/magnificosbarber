@@ -3,7 +3,7 @@ import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { barbers, customers, orderItems, orders } from "@/lib/db/schema";
 import { env } from "@/lib/env";
-import { formatArs } from "@/lib/format";
+import { formatArs, formatArsCents } from "@/lib/format";
 import { formatArPhone } from "@/lib/phone";
 import { sendMail } from "@/modules/notifications";
 import { DELIVERY_UI } from "./status";
@@ -26,12 +26,7 @@ export async function notifyShopOrderPaid(orderId: string) {
     .where(eq(orders.id, orderId));
   if (!order) return;
 
-  const [barber] = await db
-    .select({ email: barbers.email })
-    .from(barbers)
-    .where(and(eq(barbers.active, true), isNotNull(barbers.email)))
-    .orderBy(asc(barbers.sortOrder), asc(barbers.createdAt))
-    .limit(1);
+  const barber = await getOrdersBarber();
   if (!barber?.email) return;
 
   const items = await db
@@ -54,4 +49,28 @@ export async function notifyShopOrderPaid(orderId: string) {
     dedupeKey: `barbero_pedido_nuevo:${order.id}`,
     orderId: order.id,
   });
+}
+
+/** Aviso al barbero: alguien dice que transfirió y no hay búsqueda automática que lo confirme. */
+export async function notifyShopTransfer(orderId: string, dueCents: number) {
+  const barber = await getOrdersBarber();
+  await sendMail({
+    kind: "barbero_transferencia",
+    to: barber?.email ?? "",
+    subject: `Revisá una transferencia de ${formatArsCents(dueCents)}`,
+    body: `Avisaron que transfirieron ${formatArsCents(dueCents)} por un pedido de la tienda.\n\nFijate si llegó y confirmalo desde el panel:\n${env.NEXT_PUBLIC_APP_URL}/admin`,
+    dedupeKey: `barbero_transferencia:pedido:${orderId}`,
+    orderId,
+  });
+}
+
+/** El primer barbero activo con mail cargado (el dueño, por orden). */
+async function getOrdersBarber() {
+  const [barber] = await db
+    .select({ email: barbers.email })
+    .from(barbers)
+    .where(and(eq(barbers.active, true), isNotNull(barbers.email)))
+    .orderBy(asc(barbers.sortOrder), asc(barbers.createdAt))
+    .limit(1);
+  return barber;
 }

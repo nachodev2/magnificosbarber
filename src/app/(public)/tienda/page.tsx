@@ -19,7 +19,7 @@ export default function TiendaPage() {
         <p className="text-overline text-ink-muted">Tienda</p>
         <h1 className="text-display-xl text-ink">Lo que usamos en el sillón</h1>
         <p className="max-w-sm text-body text-ink-muted">
-          Pagás con Mercado Pago y lo retirás en tu próximo turno, o lo coordinás con el barbero.
+          Pagás online y lo retirás en tu próximo turno, o lo coordinás con el barbero.
         </p>
       </div>
       <Suspense fallback={<CatalogSkeleton />}>

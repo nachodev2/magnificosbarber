@@ -19,7 +19,10 @@ export function LoyaltyCardView({ card, footer }: { card: LoyaltyCardData; foote
   const { state, nextAppointment, lostFreeAt, history, customer, program } = card;
   const reward = rewardLabel(program);
   const isFreeCut = program.reward === "corte_gratis";
-  const rewardBooked = nextAppointment?.isFree || (nextAppointment?.discountPercent ?? 0) > 0;
+  const isDiscount = program.reward === "descuento";
+  const rewardBooked =
+    nextAppointment?.isFree || (nextAppointment?.discountPercent ?? 0) > 0 || Boolean(nextAppointment?.rewardText);
+  const goal = isFreeCut || isDiscount ? `el ${reward}` : `tu beneficio: ${reward}`;
   const ctaVariant = nextAppointment ? "secondary" : "primary";
 
   return (
@@ -44,12 +47,14 @@ export function LoyaltyCardView({ card, footer }: { card: LoyaltyCardData; foote
           <>
             <div className="flex flex-col gap-1">
               <h2 id="estado-tarjeta" className="text-title text-ink">
-                {isFreeCut ? "Tu próximo corte es gratis" : `Tu próximo corte tiene ${reward}`}
+                {isFreeCut ? "Tu próximo corte es gratis" : isDiscount ? `Tu próximo corte tiene ${reward}` : `Ganaste: ${reward}`}
               </h2>
               <p className="text-body text-ink-muted">
                 {isFreeCut
                   ? "Cuando saques turno te vamos a preguntar si es tu corte gratis: decí que sí y no pagás seña."
-                  : "Cuando saques turno te vamos a preguntar si querés usar tu descuento: se aplica en el local."}
+                  : isDiscount
+                    ? "Cuando saques turno te vamos a preguntar si querés usar tu descuento: se aplica en el local."
+                    : "Cuando saques turno te vamos a preguntar si lo querés usar: te lo damos en el local."}
                 {state.extra > 0
                   ? ` Además ya tenés ${state.extra} ${state.extra === 1 ? "sello" : "sellos"} para la próxima tarjeta.`
                   : null}
@@ -57,7 +62,7 @@ export function LoyaltyCardView({ card, footer }: { card: LoyaltyCardData; foote
             </div>
             {rewardBooked ? null : (
               <Link href="/reservar" className={buttonClasses({ variant: ctaVariant, size: "lg", block: true, className: "group" })}>
-                {isFreeCut ? "Sacar mi corte gratis" : "Sacar turno con descuento"}
+                {isFreeCut ? "Sacar mi corte gratis" : isDiscount ? "Sacar turno con descuento" : "Sacar turno con mi beneficio"}
                 <Arrow />
               </Link>
             )}
@@ -67,8 +72,8 @@ export function LoyaltyCardView({ card, footer }: { card: LoyaltyCardData; foote
             <div className="flex flex-col gap-1">
               <h2 id="estado-tarjeta" className="text-title text-ink">
                 {state.remaining === 1
-                  ? `Te falta 1 corte para el ${reward}`
-                  : `Te faltan ${state.remaining} cortes para el ${reward}`}
+                  ? `Te falta 1 corte para ${goal}`
+                  : `Te faltan ${state.remaining} cortes para ${goal}`}
               </h2>
               <p className="text-body text-ink-muted">
                 El sello se suma cuando termina tu corte en el local, no al reservar.
@@ -105,26 +110,33 @@ export function LoyaltyCardView({ card, footer }: { card: LoyaltyCardData; foote
                   {nextAppointment.discountPercent > 0 ? (
                     <Badge tone="confirmed">{nextAppointment.discountPercent}% de descuento</Badge>
                   ) : null}
+                  {nextAppointment.rewardText ? <Badge tone="confirmed">{nextAppointment.rewardText}</Badge> : null}
                   {nextAppointment.status === "pendiente_pago" ? <Badge tone="pending">Falta la seña</Badge> : null}
                 </div>
               ) : null}
-              <Link
-                href={nextAppointment.manageUrl}
-                className={buttonClasses({ variant: "secondary", size: "sm", className: "mt-3 w-fit" })}
-              >
-                {nextAppointment.status === "pendiente_pago" ? "Pagar la seña" : "Ver o reprogramar"}
-              </Link>
+              {nextAppointment.manageUrl ? (
+                <Link
+                  href={nextAppointment.manageUrl}
+                  className={buttonClasses({ variant: "secondary", size: "sm", className: "mt-3 w-fit" })}
+                >
+                  {nextAppointment.status === "pendiente_pago" ? "Pagar la seña" : "Ver o reprogramar"}
+                </Link>
+              ) : (
+                <p className="pt-2 text-caption text-ink-muted">Para moverlo, abrí el link que guardaste al reservar o escribinos.</p>
+              )}
             </div>
           </div>
         </section>
       ) : null}
 
-      <section aria-labelledby="historial" className="flex flex-col gap-3">
-        <h2 id="historial" className="text-overline text-ink-muted">
-          Historial
-        </h2>
-        <HistoryList items={history} />
-      </section>
+      {card.limited ? null : (
+        <section aria-labelledby="historial" className="flex flex-col gap-3">
+          <h2 id="historial" className="text-overline text-ink-muted">
+            Historial
+          </h2>
+          <HistoryList items={history} />
+        </section>
+      )}
 
       {footer}
     </div>

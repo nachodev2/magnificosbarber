@@ -5,6 +5,7 @@ import { formatTime } from "@/lib/format";
 import { sendMail } from "@/modules/notifications";
 import { getAppointmentDetails } from "./details";
 import { dayText } from "./display";
+import { getGroup } from "./group";
 import { manageUrl } from "./token";
 
 /** Mail de turno confirmado al cliente y de turno nuevo al barbero. Deduplicados por turno. */
@@ -13,11 +14,17 @@ export async function notifyConfirmed(appointmentId: string) {
   if (!a || a.status !== "confirmado") return;
   const when = `el ${dayText(a.startsAt)} a las ${formatTime(a.startsAt)}`;
   const name = a.customerName?.split(" ")[0];
+  const group = a.groupId ? await getGroup(a) : [];
+  const times = group.map((g) => formatTime(g.startsAt)).join(", ");
+  // Si alguno del grupo se quedó sin lugar por pagar tarde, el barbero lo tiene que saber.
+  const missing = group.filter((g) => g.status !== "confirmado").length;
 
   const customerBody = [
     `${name ? `${name}, t` : "T"}u turno de ${a.serviceName} quedó confirmado para ${when} con ${a.barberName}.`,
+    group.length > 1 ? `Son ${group.length} personas. Horarios: ${times}.` : null,
     a.isFree ? "Es tu corte gratis: si faltás sin avisar, lo perdés." : null,
     a.discountPercent > 0 ? `Tiene ${a.discountPercent}% de descuento: si faltás sin reprogramar, lo perdés junto con la seña.` : null,
+    a.rewardText ? `Usás tu beneficio: ${a.rewardText}. Si faltás sin reprogramar, lo perdés junto con la seña.` : null,
     `Para verlo o reprogramarlo, entrá acá:\n${manageUrl(a.id, true)}`,
   ]
     .filter(Boolean)
@@ -36,7 +43,7 @@ export async function notifyConfirmed(appointmentId: string) {
       kind: "barbero_turno_nuevo",
       to: a.barberEmail ?? "",
       subject: `Turno nuevo: ${a.customerName ?? "Cliente"}, ${dayText(a.startsAt)} ${formatTime(a.startsAt)}`,
-      body: `${a.customerName ?? "Cliente"} (${formatArPhone(a.customerPhone)}) reservó ${a.serviceName} para ${when}.${a.isFree ? "\n\nEs su corte gratis." : ""}${a.discountPercent > 0 ? `\n\nTiene ${a.discountPercent}% de descuento.` : ""}${paidInFull(a) ? "\n\nPagó el total." : ""}`,
+      body: `${a.customerName ?? "Cliente"} (${formatArPhone(a.customerPhone)}) reservó ${a.serviceName} para ${when}.${a.isFree ? "\n\nEs su corte gratis." : ""}${a.discountPercent > 0 ? `\n\nTiene ${a.discountPercent}% de descuento.` : ""}${a.rewardText ? `\n\nUsa su beneficio: ${a.rewardText}.` : ""}${group.length > 1 ? `\n\nVienen ${group.length} personas: ${times}.` : ""}${missing ? `\n\nOjo: ${missing} de esos horarios no se pudo confirmar. Revisá la agenda.` : ""}${paidInFull(a) ? "\n\nPagó el total." : ""}`,
       dedupeKey: `barbero_turno_nuevo:${a.id}`,
       appointmentId: a.id,
     }),
