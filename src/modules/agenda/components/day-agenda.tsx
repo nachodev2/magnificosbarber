@@ -1,22 +1,25 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { Gift, Phone } from "lucide-react";
+import { BellRing, Gift, Phone, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
-import { formatDuration, formatTime } from "@/lib/format";
+import { formatDay, formatDuration, formatTime } from "@/lib/format";
 import { fadeUp, stagger, transition } from "@/lib/motion";
 import { formatArPhone } from "@/lib/phone";
+import { whatsappLink } from "@/lib/whatsapp";
 import { APPOINTMENT_STATUS_UI } from "@/modules/appointments/status";
 import { hasPaidDeposit } from "@/modules/booking/rules";
 import type { ActionState } from "@/modules/catalog/action-state";
 import { Notice } from "@/modules/catalog/components/notice";
 import { cancelAppointment, finishAppointment, markNoShow, rescheduleFromAgenda, startAppointment } from "../actions";
+import { paymentSummary } from "../payment-text";
 import type { AgendaItem } from "../queries";
+import { confirmTransfer } from "../transfer-actions";
 import { RescheduleSheet } from "./reschedule-sheet";
 import { StartPrompt } from "./start-prompt";
 import { formatElapsed, useNow } from "./use-now";
@@ -122,6 +125,7 @@ export function DayAgenda({
               onNoShow={() => setConfirm({ kind: "ausente", item })}
               onCancel={() => setConfirm({ kind: "cancelar", item })}
               onReschedule={() => setMoving(item)}
+              onPaid={(transferId) => run(`${item.id}:pago`, () => confirmTransfer(transferId))}
             />
           ))}
         </AnimatePresence>
@@ -172,6 +176,7 @@ function AppointmentRow({
   onNoShow,
   onCancel,
   onReschedule,
+  onPaid,
 }: {
   item: AgendaItem;
   now: number | null;
@@ -183,6 +188,7 @@ function AppointmentRow({
   onNoShow: () => void;
   onCancel: () => void;
   onReschedule: () => void;
+  onPaid: (transferId: string) => void;
 }) {
   const startsAt = new Date(item.startsAt);
   const running = item.status === "en_curso";
@@ -191,6 +197,8 @@ function AppointmentRow({
   const busy = (key: string) => pendingKey === `${item.id}:${key}`;
   const anyBusy = pendingKey?.startsWith(item.id) ?? false;
   const started = now != null && now >= startsAt.getTime();
+  const payment = paymentSummary(item);
+  const badgeClass = running ? "border-on-primary/40 text-on-primary" : undefined;
   const realMinutes =
     item.startedAt && item.finishedAt ? Math.max(1, Math.round((Date.parse(item.finishedAt) - Date.parse(item.startedAt)) / 60_000)) : null;
 
@@ -219,24 +227,16 @@ function AppointmentRow({
       <div className="flex min-w-0 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <p className={cn("truncate text-title", closed && "line-through decoration-1")}>{item.customerName ?? "Sin nombre"}</p>
-          {item.isFree ? (
-            <Badge tone={running ? "neutral" : "confirmed"} className={running ? "border-on-primary/40 text-on-primary" : undefined}>
+          {item.isFree || item.discountPercent > 0 || item.rewardText ? (
+            <Badge tone={running ? "neutral" : "confirmed"} className={badgeClass}>
               <Gift aria-hidden="true" className="size-3.5" />
-              Corte gratis
+              {item.isFree ? "Corte gratis" : item.discountPercent > 0 ? `${item.discountPercent}% de descuento` : item.rewardText}
             </Badge>
           ) : null}
-          {item.discountPercent > 0 ? (
-            <Badge tone={running ? "neutral" : "confirmed"} className={running ? "border-on-primary/40 text-on-primary" : undefined}>
-              <Gift aria-hidden="true" className="size-3.5" />
-              {item.discountPercent}% de descuento
-            </Badge>
-          ) : null}
-          {!item.isFree &&
-          item.depositArs > 0 &&
-          item.status !== "pendiente_pago" &&
-          item.depositArs >= Math.round((item.priceArs * (100 - item.discountPercent)) / 100) ? (
-            <Badge tone="neutral" className={running ? "border-on-primary/40 text-on-primary" : undefined}>
-              Pagó todo
+          {item.groupId ? (
+            <Badge tone="neutral" className={badgeClass}>
+              <Users aria-hidden="true" className="size-3.5" />
+              {item.guestNumber === 0 ? "Viene acompañado" : `Acompañante ${item.guestNumber}`}
             </Badge>
           ) : null}
         </div>
@@ -244,6 +244,14 @@ function AppointmentRow({
           {item.serviceName}
           {showBarber ? ` · ${item.barberName}` : ""}
         </p>
+        {payment ? (
+          <p className="flex flex-wrap items-baseline gap-x-3 text-label" data-numeric>
+            {payment.paid ? <span>{payment.paid}</span> : null}
+            {payment.due ? (
+              <span className={cn("font-semibold", !running && item.status !== "finalizado" && "text-primary")}>{payment.due}</span>
+            ) : null}
+          </p>
+        ) : null}
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
           {running ? null : <Badge tone={status.tone}>{status.label}</Badge>}
           <a
@@ -288,6 +296,7 @@ function AppointmentRow({
 
         {item.status === "confirmado" ? (
           <>
+            {started || item.guestNumber > 0 ? null : <ReminderLink item={item} />}
             {started ? (
               <Button variant="ghost" size="sm" onClick={onNoShow} disabled={anyBusy}>
                 No vino
@@ -304,16 +313,29 @@ function AppointmentRow({
                 Cancelar
               </Button>
             )}
-            <Button variant={primary ? "primary" : "secondary"} onClick={onStart} loading={busy("empezar")} disabled={anyBusy}>
+            <Button className="max-sm:w-full" variant={primary ? "primary" : "secondary"} onClick={onStart} loading={busy("empezar")} disabled={anyBusy}>
               Empezar corte
             </Button>
           </>
         ) : null}
 
         {item.status === "pendiente_pago" ? (
-          <Button variant="ghost" size="sm" onClick={onCancel} disabled={anyBusy}>
-            Cancelar
-          </Button>
+          <>
+            <Button variant="ghost" size="sm" onClick={onCancel} disabled={anyBusy}>
+              Cancelar
+            </Button>
+            {item.pendingTransferId && item.guestNumber === 0 ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => item.pendingTransferId && onPaid(item.pendingTransferId)}
+                loading={busy("pago")}
+                disabled={anyBusy}
+              >
+                Ya me pagó
+              </Button>
+            ) : null}
+          </>
         ) : null}
       </div>
     </motion.li>
@@ -342,8 +364,8 @@ function ConfirmSheet({
     c?.kind === "ausente"
       ? {
           title: `¿${name} no vino?`,
-          description: c.item.isFree || c.item.discountPercent > 0
-            ? "Usaba el beneficio de la tarjeta: lo pierde, vuelve a juntar cortes desde cero y le avisamos por mail. No se puede deshacer."
+          description: c.item.isFree || c.item.discountPercent > 0 || c.item.rewardText
+            ? "Usaba el beneficio de la tarjeta: lo pierde y vuelve a juntar cortes desde cero. No se puede deshacer."
             : "El turno queda como ausente y la seña no se devuelve. No se puede deshacer.",
           action: "Sí, no vino",
         }
@@ -351,8 +373,12 @@ function ConfirmSheet({
           title: `¿Cancelar el turno de las ${when}?`,
           description:
             c?.item.status === "confirmado"
-              ? `El horario queda libre y le avisamos a ${name} por mail.`
-              : "El horario queda libre. Todavía no había pagado la seña.",
+              ? c.item.customerHasMail
+                ? `El horario queda libre y le avisamos a ${name} por mail.`
+                : `El horario queda libre. Avisale a ${name}, porque no tiene mail cargado.`
+              : c?.item.groupId
+                ? "Se cancelan los turnos de todo el grupo y los horarios quedan libres. Todavía no habían pagado la seña."
+                : "El horario queda libre. Todavía no había pagado la seña.",
           action: "Sí, cancelar",
         };
 
@@ -367,6 +393,25 @@ function ConfirmSheet({
         </Button>
       </div>
     </Sheet>
+  );
+}
+
+/** Abre WhatsApp con el recordatorio ya escrito: el barbero solo toca enviar. */
+function ReminderLink({ item }: { item: AgendaItem }) {
+  const at = new Date(item.startsAt);
+  const name = item.customerName?.split(" ")[0];
+  const text = `Hola${name ? ` ${name}` : ""}! Te esperamos el ${formatDay(at).replace(",", "")} a las ${formatTime(at)} para tu ${item.serviceName}. Si no podés venir, reprogramalo acá: ${item.manageUrl}`;
+  return (
+    <a
+      href={whatsappLink(item.customerPhone, text) ?? undefined}
+      target="_blank"
+      rel="noreferrer"
+      aria-label={`Recordarle el turno a ${item.customerName ?? "este cliente"} por WhatsApp`}
+      className={buttonClasses({ variant: "ghost", size: "sm" })}
+    >
+      <BellRing aria-hidden="true" className="size-4" />
+      Recordar
+    </a>
   );
 }
 

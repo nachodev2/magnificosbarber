@@ -7,13 +7,15 @@ import { customerSessions, customers } from "@/lib/db/schema";
 import { env } from "@/lib/env";
 import { randomToken, sha256 } from "./crypto";
 
-const COOKIE = "mb_cliente";
-const SESSION_DAYS = 90;
+/** Nombre nuevo a propósito: las sesiones de 90 días de antes dejan de valer. */
+const COOKIE = "mb_paso";
+/** Lo justo para terminar una reserva o un pedido. No queda nada guardado en el celular. */
+const SESSION_MINUTES = 20;
 
 export type CustomerSession = { customerId: string; phone: string; name: string | null };
 
 /**
- * Cliente identificado por teléfono, o null. Lee cookies: con Cache Components
+ * Cliente que puso su celular hace un rato, o null. No está verificado: no mostrar datos privados. Lee cookies: con Cache Components
  * llamala dentro de un <Suspense> (o en una Server Action / Route Handler).
  */
 export const getCustomerSession = cache(async (): Promise<CustomerSession | null> => {
@@ -28,7 +30,7 @@ export const getCustomerSession = cache(async (): Promise<CustomerSession | null
   return row ?? null;
 });
 
-/** Para Server Actions: tira si el cliente no verificó su teléfono. */
+/** Para Server Actions: tira si el cliente no puso su celular. */
 export async function requireCustomer(): Promise<CustomerSession> {
   const session = await getCustomerSession();
   if (!session) throw new CustomerAuthError();
@@ -37,7 +39,7 @@ export async function requireCustomer(): Promise<CustomerSession> {
 
 export class CustomerAuthError extends Error {
   constructor() {
-    super("Verificá tu teléfono para seguir.");
+    super("Poné tu celular para seguir.");
     this.name = "CustomerAuthError";
   }
 }
@@ -45,14 +47,14 @@ export class CustomerAuthError extends Error {
 /** Solo desde una Server Action o Route Handler (setea la cookie). */
 export async function createCustomerSession(customerId: string) {
   const token = randomToken();
-  const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60_000);
+  const expiresAt = new Date(Date.now() + SESSION_MINUTES * 60_000);
   await db.insert(customerSessions).values({ customerId, tokenHash: sha256(token), expiresAt });
   (await cookies()).set(COOKIE, token, {
     httpOnly: true,
     secure: env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    expires: expiresAt,
+    // Sin `expires`: además se borra al cerrar el navegador.
   });
 }
 

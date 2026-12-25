@@ -5,24 +5,28 @@ export const STAMPS_FOR_FREE = 7;
 
 /**
  * Programa de la tarjeta, configurable en Ajustes: cuántos cortes hay que juntar y qué se gana
- * (el corte siguiente gratis, o un % de descuento en ese corte).
+ * en el siguiente (corte gratis, un % de descuento o un regalo a elección del admin).
  */
 export type LoyaltyProgram = {
   cutsRequired: number;
-  reward: "corte_gratis" | "descuento";
+  reward: "corte_gratis" | "descuento" | "regalo";
   discountPercent: number;
+  /** Qué se lleva cuando el beneficio es "regalo". Lo escribe el admin. */
+  giftText: string;
 };
 
-export const DEFAULT_PROGRAM: LoyaltyProgram = { cutsRequired: STAMPS_FOR_FREE, reward: "corte_gratis", discountPercent: 50 };
+export const DEFAULT_PROGRAM: LoyaltyProgram = { cutsRequired: STAMPS_FOR_FREE, reward: "corte_gratis", discountPercent: 50, giftText: "" };
 
-/** "corte gratis" · "50% de descuento" */
+/** "corte gratis" · "50% de descuento" · lo que escribió el admin */
 export function rewardLabel(p: LoyaltyProgram) {
+  if (p.reward === "regalo") return p.giftText.trim() || "regalo";
   return p.reward === "corte_gratis" ? "corte gratis" : `${p.discountPercent}% de descuento`;
 }
 
 /** "Cada 7 cortes, el 8º es gratis" · "Cada 5 cortes, 50% de descuento en el 6º" */
 export function programSummary(p: LoyaltyProgram) {
   const next = `${p.cutsRequired + 1}º`;
+  if (p.reward === "regalo") return `Cada ${p.cutsRequired} cortes, en el ${next} te llevás: ${rewardLabel(p)}`;
   return p.reward === "corte_gratis"
     ? `Cada ${p.cutsRequired} cortes, el ${next} es gratis`
     : `Cada ${p.cutsRequired} cortes, ${p.discountPercent}% de descuento en el ${next}`;

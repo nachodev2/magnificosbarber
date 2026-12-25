@@ -63,6 +63,15 @@ export const appointments = pgTable(
      * Se copia el % al reservar: si el admin lo cambia después, este turno no cambia. Sí pide seña.
      */
     discountPercent: smallint("discount_percent").notNull().default(0),
+    /**
+     * Canje del beneficio en modo "regalo": el texto que cargó el admin (ej. "Perfilado de barba").
+     * Se copia al reservar. El turno se paga normal y el regalo se entrega en el local.
+     */
+    rewardText: text("reward_text"),
+    /** Turnos reservados juntos (titular y acompañantes). NULL = vino solo. */
+    groupId: uuid("group_id"),
+    /** 0 = titular; 1, 2, 3… = acompañantes. Solo el turno del titular suma a la tarjeta. */
+    guestNumber: smallint("guest_number").notNull().default(0),
     /** Copia del precio y la seña al momento de reservar (el admin puede cambiarlos después). */
     priceArs: integer("price_ars").notNull(),
     depositArs: integer("deposit_ars").notNull(),
@@ -82,6 +91,7 @@ export const appointments = pgTable(
   (t) => [
     index("appointments_barber_starts_idx").on(t.barberId, t.startsAt),
     index("appointments_customer_idx").on(t.customerId, t.startsAt),
+    index("appointments_group_idx").on(t.groupId),
     index("appointments_hold_idx")
       .on(t.holdExpiresAt)
       .where(sql`${t.status} = 'pendiente_pago'`),
@@ -91,11 +101,15 @@ export const appointments = pgTable(
       sql`NOT ${t.isFree} OR (${t.depositArs} = 0 AND ${t.status} <> 'pendiente_pago')`,
     ),
     check("appointments_discount_range", sql`${t.discountPercent} BETWEEN 0 AND 100`),
-    check("appointments_single_reward", sql`NOT (${t.isFree} AND ${t.discountPercent} > 0)`),
+    check("appointments_single_reward", sql`(${t.isFree})::int + (${t.discountPercent} > 0)::int + (${t.rewardText} IS NOT NULL)::int <= 1`),
+    check("appointments_guest_no_reward", sql`${t.guestNumber} = 0 OR (NOT ${t.isFree} AND ${t.discountPercent} = 0 AND ${t.rewardText} IS NULL)`),
     /** Un solo descuento activo por cliente (como el corte gratis, ver migración 0001). */
     uniqueIndex("appointments_one_active_discount_per_customer")
       .on(t.customerId)
       .where(sql`${t.discountPercent} > 0 AND ${t.status} IN ('pendiente_pago', 'confirmado', 'en_curso')`),
+    uniqueIndex("appointments_one_active_gift_per_customer")
+      .on(t.customerId)
+      .where(sql`${t.rewardText} IS NOT NULL AND ${t.status} IN ('pendiente_pago', 'confirmado', 'en_curso')`),
     check(
       "appointments_timer_order",
       sql`${t.finishedAt} IS NULL OR (${t.startedAt} IS NOT NULL AND ${t.startedAt} <= ${t.finishedAt})`,

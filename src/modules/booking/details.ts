@@ -1,5 +1,5 @@
 import "server-only";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { appointments, barbers, customers, payments, services } from "@/lib/db/schema";
 import { hashToken } from "./token";
@@ -14,6 +14,9 @@ export async function getAppointmentDetails(where: { id: string } | { token: str
       endsAt: appointments.endsAt,
       isFree: appointments.isFree,
       discountPercent: appointments.discountPercent,
+      rewardText: appointments.rewardText,
+      groupId: appointments.groupId,
+      guestNumber: appointments.guestNumber,
       priceArs: appointments.priceArs,
       depositArs: appointments.depositArs,
       holdExpiresAt: appointments.holdExpiresAt,
@@ -38,7 +41,18 @@ export async function getAppointmentDetails(where: { id: string } | { token: str
       "id" in where ? eq(appointments.id, where.id) : eq(appointments.manageTokenHash, hashToken(where.token)),
     )
     .limit(1);
-  return row ?? null;
+  if (!row) return null;
+  // El pago del grupo está atado al turno del titular.
+  const leadId = row.groupId && row.guestNumber > 0 ? await getLeadId(row.groupId) : row.id;
+  return { ...row, leadId: leadId ?? row.id };
+}
+
+async function getLeadId(groupId: string) {
+  const [lead] = await db
+    .select({ id: appointments.id })
+    .from(appointments)
+    .where(and(eq(appointments.groupId, groupId), eq(appointments.guestNumber, 0)));
+  return lead?.id;
 }
 
 export type AppointmentDetails = NonNullable<Awaited<ReturnType<typeof getAppointmentDetails>>>;

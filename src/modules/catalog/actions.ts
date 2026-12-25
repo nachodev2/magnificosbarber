@@ -6,7 +6,13 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { auditLog, barberServices, barbers, scheduleExceptions, schedules, services } from "@/lib/db/schema";
-import { setSetting, type SettingKey } from "@/lib/settings";
+import { env } from "@/lib/env";
+import { formatArsCents, formatDay, formatTime } from "@/lib/format";
+import { arPhoneSchema } from "@/lib/phone";
+import { seal } from "@/lib/secret-box";
+import { getSettings, setSetting, type SettingKey } from "@/lib/settings";
+import { deliverWhatsappReminder } from "@/modules/notifications";
+import { listIncomingTransfers } from "@/modules/payments";
 import { type ActionState, failure, invalid, pgCode, success } from "./action-state";
 import { barberSchema, exceptionSchema, formBoolean, idSchema, serviceSchema, weeklyScheduleSchema } from "./schemas";
 
@@ -211,8 +217,27 @@ const editableSettings = z.object({
   booking_reschedule_notice_minutes: minutes(0, 2880),
   booking_allow_full_payment: formBoolean,
   loyalty_cuts_required: z.coerce.number().int("Usá un número entero.").min(3, "Mínimo 3 cortes.").max(12, "Máximo 12 cortes."),
-  loyalty_reward: z.enum(["corte_gratis", "descuento"], { error: "Elegí el beneficio." }),
+  loyalty_reward: z.enum(["corte_gratis", "descuento", "regalo"], { error: "Elegí el beneficio." }),
   loyalty_discount_percent: z.coerce.number().int("Usá un número entero.").min(5, "Mínimo 5%.").max(90, "Máximo 90%."),
+  loyalty_gift_text: z.string().trim().max(40, "Usá hasta 40 caracteres."),
+  booking_max_companions: z.coerce.number().int("Usá un número entero.").min(0, "Mínimo 0.").max(6, "Máximo 6."),
+  payment_transfer_enabled: formBoolean,
+  payment_mp_enabled: formBoolean,
+  transfer_alias: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || /^[a-zA-Z0-9.-]{6,20}$/.test(v), "El alias tiene de 6 a 20 letras, números, puntos o guiones."),
+  transfer_cbu: z
+    .string()
+    .transform((v) => v.replace(/\D/g, ""))
+    .refine((v) => v === "" || v.length === 22, "El CBU o CVU tiene 22 números."),
+  transfer_holder: z.string().trim().max(80, "Usá hasta 80 caracteres."),
+  transfer_hold_minutes: minutes(10, 240),
+  transfer_review_hours: z.coerce.number().int("Usá horas enteras.").min(1, "Mínimo 1 hora.").max(72, "Máximo 72 horas."),
+  transfer_auto_confirm: formBoolean,
+  whatsapp_auto_enabled: formBoolean,
+  whatsapp_phone_number_id: z.string().trim().regex(/^\d*$/, "Son solo números."),
+  whatsapp_template: z.string().trim().regex(/^[a-z0-9_]+$/, "Va en minúsculas y con guiones bajos."),
   shop_hold_minutes: minutes(3, 60),
   mp_surcharge_percent: z.preprocess(
     (v) => (typeof v === "string" ? v.trim().replace(",", ".") : v),
@@ -230,15 +255,58 @@ const editableSettings = z.object({
   business_address: z.string().trim().max(160, "Usá hasta 160 caracteres."),
 }) satisfies z.ZodType<Partial<Record<SettingKey, unknown>>>;
 
+const settingsForm = editableSettings
+  // El token de Meta va aparte: se guarda cifrado y vacío significa "dejá el que está".
+  .extend({ whatsapp_token: z.string().trim().max(600, "Es demasiado largo.") })
+  .superRefine((v, ctx) => {
+    const issue = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
+    if (v.loyalty_reward === "regalo" && !v.loyalty_gift_text) issue("loyalty_gift_text", "Escribí qué se lleva el cliente.");
+    if (!v.payment_transfer_enabled && !v.payment_mp_enabled) issue("payment_transfer_enabled", "Dejá prendido al menos un medio de pago.");
+    if (v.whatsapp_auto_enabled && !v.whatsapp_phone_number_id) issue("whatsapp_phone_number_id", "Hace falta para mandar los mensajes.");
+  });
+
 export async function saveSettings(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const session = await requireAdmin();
-  const parsed = editableSettings.safeParse(Object.fromEntries(formData));
+  const parsed = settingsForm.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return invalid(parsed.error);
-  for (const [key, value] of Object.entries(parsed.data)) {
+  const { whatsapp_token: token, ...values } = parsed.data;
+  if (values.whatsapp_auto_enabled && !token && !(await getSettings()).whatsapp_token_enc) {
+    return { ok: false, message: "Revisá los campos marcados.", errors: { whatsapp_token: "Pegá el token de Meta." } };
+  }
+  if (token) await setSetting("whatsapp_token_enc", seal(token));
+  for (const [key, value] of Object.entries(values)) {
     await setSetting(key as SettingKey, value as never);
   }
-  await db.insert(auditLog).values({ actorId: session.user.id, action: "editar", entity: "settings", data: parsed.data });
+  await db.insert(auditLog).values({ actorId: session.user.id, action: "editar", entity: "settings", data: values });
   revalidatePath("/admin/ajustes");
   revalidatePath("/admin/clientes", "layout");
   return success("Ajustes guardados.");
+}
+
+/** Muestra los últimos ingresos que ve el sistema, para comprobar que la cuenta es la correcta. */
+export async function testTransfers(): Promise<ActionState> {
+  await requireAdmin();
+  if (!env.MP_ACCESS_TOKEN) return failure("Falta conectar la cuenta de Mercado Pago (MP_ACCESS_TOKEN).");
+  try {
+    const list = await listIncomingTransfers(new Date(Date.now() - 7 * 24 * 60 * 60_000));
+    if (!list.length) return success("La cuenta está conectada. En los últimos 7 días no vemos transferencias: mandate una chica para probar.");
+    const last = list.slice(0, 3).map((t) => `${formatArsCents(Math.round(t.amount * 100))} (${formatDay(t.date).replace(",", "")}, ${formatTime(t.date)})`);
+    return success(`Funciona. Lo último que entró: ${last.join(" · ")}`);
+  } catch (error) {
+    console.error("[ajustes] prueba de transferencias", error);
+    return failure("Mercado Pago no respondió. Revisá que la clave de la cuenta sea la correcta.");
+  }
+}
+
+/** Manda la plantilla a un celular, con los datos ya guardados. */
+export async function testWhatsapp(phone: string): Promise<ActionState> {
+  await requireAdmin();
+  const to = arPhoneSchema.safeParse(phone);
+  if (!to.success) return failure("Revisá el celular: con código de área, sin 0 ni 15.");
+  try {
+    await deliverWhatsappReminder(to.data, ["Prueba", "mañana a las 11:00", "corte", env.NEXT_PUBLIC_APP_URL]);
+    return success("Mensaje enviado. Fijate si llegó a ese celular.");
+  } catch (error) {
+    return failure(error instanceof Error ? error.message : "No se pudo mandar.");
+  }
 }

@@ -8,9 +8,9 @@ export const customers = pgTable("customers", {
   /** Número de cliente (1, 2, 3…), el que se ve en la tarjeta. Lo asigna la base al crear el cliente. */
   number: serial("number").notNull().unique(),
   phone: text("phone").notNull().unique(),
-  /** Nombre y apellido. Se piden la primera vez, antes del código. */
+  /** Nombre y apellido. Se pide la primera vez. */
   name: text("name"),
-  /** Adonde llegan el código de verificación y los avisos (minúsculas). */
+  /** Opcional: lo dejaron los clientes de antes o lo carga el admin. Adonde llegan los avisos. */
   email: text("email"),
   notes: text("notes"),
   createdAt: createdAt(),
@@ -18,8 +18,8 @@ export const customers = pgTable("customers", {
 });
 
 /**
- * Códigos de verificación por mail. El código se genera acá y se guarda hasheado.
- * Las filas también sirven para el rate limit por teléfono e IP.
+ * Intentos de identificación con el celular, para limitarlos por IP. Las columnas del código
+ * quedaron de cuando se verificaba por mail y ya no se usan.
  */
 export const otpCodes = pgTable(
   "otp_codes",
@@ -42,7 +42,7 @@ export const otpCodes = pgTable(
   ],
 );
 
-/** Sesión del cliente después del OTP. Se guarda solo el hash del token de la cookie. */
+/** Sesión corta del cliente mientras reserva o compra. Se guarda solo el hash del token de la cookie. */
 export const customerSessions = pgTable(
   "customer_sessions",
   {

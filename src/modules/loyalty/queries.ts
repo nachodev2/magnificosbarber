@@ -10,6 +10,7 @@ import {
   services,
 } from "@/lib/db/schema";
 import { manageUrl } from "@/modules/booking";
+import { publicName } from "@/modules/otp/name";
 import { getLoyaltyProgram } from "./program";
 import { cardStateFromBalance, LOST_FREE_NOTICE_DAYS } from "./rules";
 import type { LoyaltyHistoryItem, NextAppointment } from "./types";
@@ -84,6 +85,7 @@ export async function getNextAppointment(customerId: string, now = new Date()): 
       barberName: barbers.name,
       isFree: appointments.isFree,
       discountPercent: appointments.discountPercent,
+      rewardText: appointments.rewardText,
       status: appointments.status,
     })
     .from(appointments)
@@ -106,8 +108,12 @@ export async function getNextAppointment(customerId: string, now = new Date()): 
   return { ...rest, status: row.status as NextAppointment["status"], manageUrl: manageUrl(id) };
 }
 
-/** Todo lo que muestra la tarjeta pública. null si el cliente no existe. */
-export async function getLoyaltyCard(customerId: string, now = new Date()) {
+/**
+ * Todo lo que muestra la tarjeta pública. null si el cliente no existe.
+ * `limited`: entró solo con el celular, sin verificar que sea suyo. No se muestran el apellido, el
+ * historial ni el link del turno, porque con ese link se puede mover o cancelar.
+ */
+export async function getLoyaltyCard(customerId: string, { now = new Date(), limited = false } = {}) {
   const [customer] = await db
     .select({
       id: customers.id,
@@ -131,20 +137,22 @@ export async function getLoyaltyCard(customerId: string, now = new Date()) {
   const noticeFrom = now.getTime() - LOST_FREE_NOTICE_DAYS * 24 * 60 * 60 * 1000;
   const lostFree = history.find((e) => e.kind === "perdida_ausencia" && e.createdAt.getTime() >= noticeFrom);
 
+  const name = customer.name?.trim() || null;
   return {
+    limited,
     customer: {
       id: customer.id,
       number: customer.number,
-      name: customer.name?.trim() || null,
-      firstName: customer.name?.trim().split(/\s+/)[0] ?? null,
+      name: limited && name ? publicName(name) : name,
+      firstName: name?.split(/\s+/)[0] ?? null,
       memberSince: customer.createdAt,
       /** Últimos 4 del celular, como el final de una tarjeta. */
       phoneLast4: customer.phone.replace(/\D/g, "").slice(-4),
     },
     state: cardStateFromBalance(balance, program.cutsRequired),
     program,
-    history,
-    nextAppointment,
+    history: limited ? [] : history,
+    nextAppointment: nextAppointment && (limited ? { ...nextAppointment, manageUrl: null } : nextAppointment),
     lostFreeAt: lostFree?.createdAt ?? null,
   };
 }

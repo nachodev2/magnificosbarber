@@ -5,9 +5,9 @@ Todo el contenido va en español rioplatense (voseo).
 
 - **Stack:** Next.js 16 (App Router) · TypeScript · Tailwind CSS v4 · Motion · Lucide
 - **Datos:** Neon (Postgres) + Drizzle ORM · Zod en todos los inputs del servidor
-- **Auth:** Better Auth para el panel · clientes sin cuenta: teléfono + código por mail
-- **Avisos:** mail (Resend o SMTP/Gmail) en cola con reintentos
-- **Pagos:** Mercado Pago Checkout Pro + webhooks firmados
+- **Auth:** Better Auth para el panel · clientes sin cuenta: solo el celular
+- **Avisos:** mail (Resend o SMTP/Gmail) y WhatsApp (Cloud API de Meta, opcional) en cola con reintentos
+- **Pagos:** transferencia que se confirma sola y, opcional, Mercado Pago Checkout Pro + webhooks firmados
 - **Deploy:** Cloudflare Workers con OpenNext (plan Workers Paid, USD 5 por mes por cuenta). Fotos en Workers KV y
   cron del propio Worker. Mientras dure la mudanza el mismo código también corre en Netlify.
 
@@ -48,13 +48,13 @@ Con solo `DATABASE_URL`, `BETTER_AUTH_SECRET` y `SEED_ADMIN_*` el flujo completo
 
 | Falta | Qué pasa en local |
 | --- | --- |
-| `RESEND_API_KEY` / `SMTP_URL` | El código de verificación y cada aviso se imprimen en la terminal de `pnpm dev` (`[mail dev]`). |
+| `RESEND_API_KEY` / `SMTP_URL` | Cada aviso se imprime en la terminal de `pnpm dev` (`[mail dev]`). |
 | Workers KV | Las fotos de productos se guardan en `.uploads/` y se sirven igual, desde `/fotos/…`. |
-| `MP_ACCESS_TOKEN` | "Pagar la seña" y el checkout de la tienda abren un Mercado Pago simulado en `/dev/pago/<id>` con **Aprobar** y **Rechazar**. Pasa por el mismo camino que el webhook real, así que el turno se confirma, el stock se descuenta y salen los mails. |
+| `MP_ACCESS_TOKEN` | Las transferencias no se buscan solas: se confirman en la Agenda. "Pagar la seña" y el checkout de la tienda abren un Mercado Pago simulado en `/dev/pago/<id>` con **Aprobar** y **Rechazar**. Pasa por el mismo camino que el webhook real, así que el turno se confirma, el stock se descuenta y salen los mails. |
 | `MP_WEBHOOK_SECRET` | El webhook acepta notificaciones sin firma. |
 | `CRON_SECRET` | `/api/cron/tareas` queda abierto: `curl localhost:3000/api/cron/tareas` corre los vencidos, los recordatorios y la cola de mails. |
 
-Recorrido sugerido: reservá en `/reservar` con un celular nuevo (pide nombre, apellido y mail; el código sale en la terminal), aprobá la seña simulada, mirá el
+Recorrido sugerido: reservá en `/reservar` con un celular nuevo (la primera vez pide el nombre), aprobá la seña simulada, mirá el
 turno en el panel, arrancá y finalizá el corte, y revisá la tarjeta en `/tarjeta`. Para ver los
 recordatorios sin esperar, mové el turno a dentro de 20 h en `pnpm db:studio` y llamá al cron.
 
@@ -169,9 +169,13 @@ números y el snapshot no choquen.
   intentos); una dirección rechazada o el último intento la pasan a `fallido`. El worker toma filas con
   `FOR UPDATE SKIP LOCKED` y un "lease" de 2 min, así dos crons en paralelo no mandan dos veces. Un cliente o
   barbero sin mail cargado no recibe avisos (no es un error).
-- **Identificación del cliente:** celular → la primera vez nombre, apellido y mail → código de 6 dígitos al
-  mail. Si el celular ya tiene mail, el código va siempre ahí (escribir otro mail no lo cambia). El mail y el
-  nombre de la primera vez se guardan recién al validar el código. El admin puede corregir el mail en Clientes.
+- **Identificación del cliente:** alcanza con el celular; la primera vez pide el nombre. No hay código, así que con el
+  celular solo se ven el nombre, los sellos y el próximo turno. Mover o cancelar un turno exige su link privado.
+  La cookie (`mb_paso`) dura 20 minutos como mucho y se borra al terminar de reservar o comprar: en el celular no
+  queda nadie "guardado".
+- **Acompañantes:** quien reserva puede sumar gente (`booking_max_companions`). `planParty` (`modules/booking/party.ts`)
+  le da a cada uno el primer horario libre que sigue, salteando los ocupados, sin más de 2 h de espera. Todos comparten
+  `group_id` y una sola seña; los acompañantes (`guest_number > 0`) no suman sellos ni usan el beneficio.
 - **Avisos al cliente:** confirmado, reprogramado y cancelado (`modules/booking/notify.ts`), corte gratis
   perdido y cancelación desde el panel (`modules/agenda/notify.ts`, se encolan en la transacción y se
   mandan apenas responde la acción). Al barbero: turno nuevo, reprogramado por el cliente, cancelado y
@@ -189,10 +193,30 @@ números y el snapshot no choquen.
 - **Dinero:** pesos enteros (`*_ars`, sin centavos). **Fechas:** `timestamptz`; los horarios del local son
   hora de Tucumán (`BUSINESS_TIME_ZONE` en `lib/format.ts`).
 
+### Transferencias
+
+Cada pago pide un monto que no se repite: la seña menos 1 a 99 centavos (`payments.cents_off`). `reconcileTransfers`
+(`modules/payments/transfers.ts`) busca los ingresos de la cuenta de Mercado Pago con `MP_ACCESS_TOKEN` y confirma solo
+si hay uno con ese monto exacto y posterior al pedido. Corre mientras el cliente espera, con cada webhook y en el cron.
+
+- El alias de Ajustes tiene que ser el de **la misma cuenta** que el token. Con otro banco no hay forma de consultarlo.
+- "Ya transferí" **no confirma nada**: solo guarda el horario más tiempo (`transfer_review_hours`).
+- Lo que no coincide (monto redondeado, otra cuenta) queda en la Agenda, en "Transferencias para revisar".
+- Si la plata llega con el horario ya ocupado, no se pisa a nadie: se avisa en ese mismo lugar.
+
+### Recordatorios por WhatsApp
+
+La Agenda tiene un botón "Recordar" que abre el chat con el mensaje escrito. Para que salgan solos, en Ajustes →
+WhatsApp van el identificador del número, el token permanente y el nombre de la plantilla de Meta. El token se guarda
+cifrado con una llave derivada de `BETTER_AUTH_SECRET`: si se cambia, hay que volver a pegarlo. La plantilla es de
+categoría Utilidad, en español (Argentina), con este texto:
+
+> Hola {{1}}, te esperamos {{2}} para tu {{3}} en Magníficos Barber. Si no podés venir, reprogramalo acá: {{4}}
+
 ### Recargo de Mercado Pago
 
 Los precios de la app (servicios, señas, productos) son los que carga el admin. Solo lo que se cobra por Mercado
-Pago lleva un recargo por comisiones e impuestos: `mp_surcharge_percent` (Panel → Ajustes → Pagos, default 12,61%).
+Pago lleva un recargo por comisiones e impuestos: `mp_surcharge_percent` (Panel → Ajustes → Mercado Pago, default 12,61%).
 `createPreference` sube el precio de cada ítem (`modules/payments/surcharge.ts`, redondeo a pesos por ítem) y guarda
 en `payments` el monto del negocio (`amount_ars`) y la diferencia (`surcharge_ars`). El webhook exige que lo cobrado
 sea la suma de los dos; las estadísticas usan solo `amount_ars`. Antes de pagar, `<MpFeeNote>` avisa el total en MP.
@@ -206,7 +230,7 @@ sea la suma de los dos; las estadísticas usan solo `amount_ars`. Antes de pagar
   contenido en `<AdminSection>` y toda Server Action o Route Handler del panel empieza con
   `await requireAdmin()` (o `requireStaff()` si un barbero también puede).
 - **Clientes:** no usan Better Auth. El módulo `otp` crea una `customer_session` (cookie httpOnly con un
-  token cuyo hash se guarda) después de validar el código.
+  token cuyo hash se guarda) con el celular y dura 20 minutos.
 
 ## Next.js 16
 

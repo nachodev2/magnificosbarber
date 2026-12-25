@@ -17,7 +17,7 @@ import { surchargedUnitPrice } from "./surcharge";
 export type PaymentKind = (typeof paymentKind.enumValues)[number];
 export type PaymentStatus = (typeof paymentStatus.enumValues)[number];
 
-type Target = { kind: "sena"; appointmentId: string } | { kind: "tienda"; orderId: string };
+export type PaymentTarget = { kind: "sena"; appointmentId: string } | { kind: "tienda"; orderId: string };
 
 /**
  * Crea la fila en `payments` (pending) y la preferencia de Checkout Pro.
@@ -29,7 +29,7 @@ type Target = { kind: "sena"; appointmentId: string } | { kind: "tienda"; orderI
  * `surchargeArs` (la diferencia). El webhook exige que lo cobrado sea la suma de los dos.
  */
 export async function createPreference(
-  input: Target & {
+  input: PaymentTarget & {
     items: MpPreferenceInput["items"];
     expiresAt: Date;
     /** Rutas relativas o absolutas. MP agrega ?status=…&payment_id=… al volver. */
@@ -151,7 +151,7 @@ const RANK: Record<PaymentStatus, number> = {
  * Idempotente: el mismo webhook puede llegar varias veces.
  */
 export async function processMpPayment(mpPaymentId: string, handlers: PaymentHandlers) {
-  await applyMpPayment(await getMpPayment(mpPaymentId), handlers);
+  return applyMpPayment(await getMpPayment(mpPaymentId), handlers);
 }
 
 /** Aplica un pago de MP ya consultado (o simulado en desarrollo) a la fila y al módulo dueño. */
@@ -159,8 +159,8 @@ async function applyMpPayment(mpPayment: MpPayment, handlers: PaymentHandlers) {
   const mpPaymentId = String(mpPayment.id);
   const ref = mpPayment.external_reference;
   if (!ref || !/^[0-9a-f-]{36}$/i.test(ref)) {
-    console.warn(`[mp] pago ${mpPaymentId} sin external_reference nuestro`);
-    return;
+    // Puede ser una transferencia al alias del negocio: la mira reconcileTransfers.
+    return "ajeno" as const;
   }
 
   const status = mapMpStatus(mpPayment.status);

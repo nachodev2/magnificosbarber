@@ -5,8 +5,10 @@ import { getSettings } from "@/lib/settings";
 import { barberIdForUser, countActiveBarbers, listAppointments, serializeAppointment } from "../queries";
 import { addDays, isYmd, startOfWeek, toYmd, ymdToDate } from "../time";
 import { type AgendaView } from "../links";
+import { listTransfersToReview } from "../transfers";
 import { AgendaToolbar } from "./agenda-toolbar";
 import { DayAgenda } from "./day-agenda";
+import { TransfersReview } from "./transfers-review";
 import { WeekAgenda } from "./week-agenda";
 
 const monthFmt = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -24,6 +26,7 @@ export async function AgendaSection({ searchParams }: { searchParams: Promise<Re
     getSettings(),
     countActiveBarbers(),
   ]);
+  const transfers = await listTransfersToReview(ownBarberId);
   const showBarber = !ownBarberId && activeBarbers > 1;
 
   if (view === "semana") {
@@ -33,6 +36,7 @@ export async function AgendaSection({ searchParams }: { searchParams: Promise<Re
     const last = addDays(weekStart, 6);
     return (
       <>
+        <TransfersReview items={transfers} />
         <AgendaToolbar
           view="semana"
           ymd={ymd}
@@ -50,6 +54,7 @@ export async function AgendaSection({ searchParams }: { searchParams: Promise<Re
   const isToday = ymd === todayYmd;
   return (
     <>
+      <TransfersReview items={transfers} />
       <AgendaToolbar
         view="dia"
         ymd={ymd}

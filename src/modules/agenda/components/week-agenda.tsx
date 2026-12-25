@@ -6,6 +6,7 @@ import { APPOINTMENT_STATUS_UI } from "@/modules/appointments/status";
 import type { AgendaAppointment } from "../queries";
 import { addDays, toYmd } from "../time";
 import { agendaHref } from "../links";
+import { paymentSummary } from "../payment-text";
 
 const weekdayFmt = new Intl.DateTimeFormat("es-AR", { weekday: "short", timeZone: "UTC" });
 const dayFmt = new Intl.DateTimeFormat("es-AR", { day: "numeric", timeZone: "UTC" });
@@ -60,6 +61,7 @@ export function WeekAgenda({
               <ul className="flex flex-col gap-1 p-2">
                 {list.map((a) => {
                   const ui = APPOINTMENT_STATUS_UI[a.status];
+                  const payment = paymentSummary(a);
                   const closed = a.status === "cancelado" || a.status === "ausente";
                   return (
                     <li key={a.id} className={cn("flex flex-col gap-1 rounded-md px-2 py-2", a.status === "en_curso" && "bg-primary-soft", closed && "opacity-60")}>
@@ -76,6 +78,11 @@ export function WeekAgenda({
                         {a.serviceName}
                         {showBarber ? ` · ${a.barberName}` : ""}
                       </span>
+                      {payment ? (
+                        <span className="text-caption text-ink" data-numeric>
+                          {payment.due ?? payment.paid}
+                        </span>
+                      ) : null}
                     </li>
                   );
                 })}

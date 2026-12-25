@@ -6,7 +6,7 @@ import { Button, Sheet } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { formatArs } from "@/lib/format";
 
-export type TermsKind = "sena" | "corte_gratis" | "descuento";
+export type TermsKind = "sena" | "corte_gratis" | "beneficio";
 
 function hoursText(minutes: number) {
   if (minutes <= 0) return "hasta la hora del turno";
@@ -25,7 +25,8 @@ export function TermsSheet({
   kind,
   depositArs,
   paidInFull,
-  discountPercent,
+  rewardText,
+  byTransfer,
   cutsRequired,
   rescheduleNoticeMinutes,
   loading,
@@ -37,7 +38,9 @@ export function TermsSheet({
   depositArs: number;
   /** Eligió pagar el corte completo en vez de la seña. */
   paidInFull: boolean;
-  discountPercent: number;
+  /** El beneficio que usa, ej. "50% de descuento". */
+  rewardText: string;
+  byTransfer: boolean;
   cutsRequired: number;
   rescheduleNoticeMinutes: number;
   loading: boolean;
@@ -51,7 +54,7 @@ export function TermsSheet({
     kind === "corte_gratis"
       ? [
           "Tu corte gratis no lleva seña, pero el barbero te guarda ese horario solo a vos.",
-          `Si no podés venir, reprogramalo ${until} desde el link que te mandamos por mail.`,
+          `Si no podés venir, reprogramalo ${until} desde el link de tu turno.`,
           `Si faltás sin reprogramar, perdés el corte gratis: el turno se da de baja y volvés a juntar los ${cutsRequired} cortes desde cero.`,
           "Magníficos Barber no se hace responsable por turnos perdidos.",
         ]
@@ -60,16 +63,17 @@ export function TermsSheet({
             ? `Pagás el corte completo (${formatArs(depositArs)}): en el local no pagás nada más. Funciona como seña: el barbero te reserva ese tiempo solo a vos.`
             : `La seña de ${formatArs(depositArs)} asegura tu horario: el barbero te reserva ese tiempo solo a vos. Se descuenta del total.`,
           `Los turnos ${paidInFull ? "pagos" : "con seña"} no se cancelan ni se devuelven: solo se reprograman.`,
-          `Si no podés venir, reprogramalo ${until} desde el link que te mandamos por mail.`,
-          kind === "descuento"
-            ? `Si faltás sin reprogramar, perdés ${paidInFull ? "lo que pagaste" : "la seña"} sin excepciones y también tu ${discountPercent}% de descuento: volvés a juntar los ${cutsRequired} cortes desde cero.`
+          `Si no podés venir, reprogramalo ${until} desde el link de tu turno.`,
+          kind === "beneficio"
+            ? `Si faltás sin reprogramar, perdés ${paidInFull ? "lo que pagaste" : "la seña"} sin excepciones y también tu beneficio (${rewardText}): volvés a juntar los ${cutsRequired} cortes desde cero.`
             : `Si faltás sin reprogramar a tiempo, perdés ${paidInFull ? "lo que pagaste" : "la seña"} sin excepciones.`,
+          ...(byTransfer ? ["El turno queda confirmado cuando la transferencia entra en nuestra cuenta, no con el comprobante."] : []),
           "Magníficos Barber no se hace responsable por turnos perdidos.",
         ];
 
   const title =
     kind === "corte_gratis" ? "Antes de confirmar tu corte gratis" : paidInFull ? "Antes de pagar tu turno" : "Antes de pagar la seña";
-  const action = kind === "corte_gratis" ? "Confirmar corte gratis" : paidInFull ? "Ir a pagar" : "Ir a pagar la seña";
+  const action = kind === "corte_gratis" ? "Confirmar corte gratis" : byTransfer ? "Ver datos para transferir" : paidInFull ? "Ir a pagar" : "Ir a pagar la seña";
 
   return (
     <Sheet

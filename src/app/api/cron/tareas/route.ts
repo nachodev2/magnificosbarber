@@ -1,12 +1,15 @@
 import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { env } from "@/lib/env";
-import { expireStaleHolds, queueAppointmentReminders } from "@/modules/booking";
+import { expireStaleHolds, notifyUnseenTransfers, queueAppointmentReminders } from "@/modules/booking";
+import { paymentHandlers } from "@/app/api/webhooks/mercadopago/handlers";
 import { processMailQueue } from "@/modules/notifications";
+import { reconcileTransfers } from "@/modules/payments";
 import { releaseExpiredShopHolds } from "@/modules/shop";
 
 /**
  * Tareas periódicas (idempotentes, se puede llamar seguido):
+ * 0. Busca transferencias recibidas y confirma lo que coincide (antes de liberar nada).
  * 1. Libera turnos con la seña sin pagar y pedidos de la tienda con el stock vencido.
  * 2. Encola los recordatorios de 24 h y 2 h.
  * 3. Manda los mails pendientes y reintenta los que fallaron.
@@ -37,6 +40,8 @@ export async function GET(request: NextRequest) {
     }
   };
 
+  await step("transferencias", () => reconcileTransfers(paymentHandlers, { force: true }));
+  await step("transferenciasSinVer", () => notifyUnseenTransfers());
   await step("turnosVencidos", () => expireStaleHolds());
   await step("pedidosVencidos", () => releaseExpiredShopHolds());
   await step("recordatorios", () => queueAppointmentReminders());

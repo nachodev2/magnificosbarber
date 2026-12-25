@@ -25,12 +25,15 @@ export const notificationKind = pgEnum("notification_kind", [
   "barbero_pedido_nuevo",
   "turno_reprogramado",
   "barbero_turno_reprogramado",
+  "barbero_transferencia",
 ]);
+
+export const notificationChannel = pgEnum("notification_channel", ["mail", "whatsapp"]);
 
 export const notificationStatus = pgEnum("notification_status", ["pendiente", "enviado", "fallido"]);
 
 /**
- * Cola y registro de avisos por mail. `dedupe_key` único evita mandar dos veces el mismo aviso
+ * Cola y registro de avisos por mail y WhatsApp. `dedupe_key` único evita mandar dos veces el mismo aviso
  * ej. "recordatorio_24h:<appointment_id>:<starts_at>".
  * `pendiente` = por enviar (o reintentando): el cron toma los que tienen `next_attempt_at`
  * vencido. `fallido` = se rindió (error permanente o sin más reintentos).
@@ -40,7 +43,10 @@ export const notifications = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     kind: notificationKind("kind").notNull(),
-    /** Mail del destinatario. */
+    channel: notificationChannel("channel").notNull().default("mail"),
+    /** Datos de la plantilla de WhatsApp, en orden. NULL en los mails. */
+    templateParams: jsonb("template_params").$type<string[]>(),
+    /** Mail o celular (E.164) del destinatario. */
     toAddress: text("to_address").notNull(),
     subject: text("subject").notNull().default(""),
     body: text("body").notNull(),

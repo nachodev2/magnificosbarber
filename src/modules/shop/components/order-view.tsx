@@ -3,8 +3,11 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { formatArs, formatDay, formatTime } from "@/lib/format";
+import { whatsappLink } from "@/lib/whatsapp";
 import type { OrderDetail } from "../queries";
 import { DELIVERY_UI, ORDER_STATUS_UI } from "../status";
+import { TransferPanel, type TransferData } from "@/modules/payments/components/transfer-panel";
+import { checkOrderTransfer, reportOrderTransfer } from "../checkout";
 import { FadeInStack } from "./fade-in";
 import { OrderAutoRefresh } from "./order-autorefresh";
 
@@ -12,10 +15,10 @@ function shortId(id: string) {
   return id.slice(0, 6).toUpperCase();
 }
 
-function whatsappLink(phone: string, order: OrderDetail) {
+function whatsappText(order: OrderDetail) {
   const items = order.items.map((i) => `${i.qty}× ${i.name}`).join(", ");
-  const text = `Hola! Hice el pedido ${shortId(order.id)} en la tienda (${items}). ¿Cómo coordinamos la entrega?`;
-  return `https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
+  const question = order.status === "pendiente_pago" ? "Es por la transferencia." : "¿Cómo coordinamos la entrega?";
+  return `Hola! Hice el pedido ${shortId(order.id)} en la tienda (${items}). ${question}`;
 }
 
 export function OrderView({
@@ -23,15 +26,21 @@ export function OrderView({
   returnState,
   payUrl,
   whatsappPhone,
+  transfer,
 }: {
   order: OrderDetail;
   returnState?: string;
   payUrl: string | null;
   whatsappPhone: string;
+  /** Datos para transferir, si se paga así y todavía no entró. */
+  transfer: TransferData | null;
 }) {
   const status = ORDER_STATUS_UI[order.status];
   const waiting = order.status === "pendiente_pago";
   const holdOpen = waiting && order.holdExpiresAt && order.holdExpiresAt > new Date();
+
+  const whatsappUrl = whatsappLink(whatsappPhone, whatsappText(order));
+  const byTransfer = holdOpen && transfer !== null;
 
   const heading =
     order.status === "pagado"
@@ -42,7 +51,11 @@ export function OrderView({
           ? "Se venció el pago"
           : order.status === "cancelado"
             ? "Pedido cancelado"
-            : returnState === "error"
+            : byTransfer
+              ? transfer.reported
+                ? "Esperando tu transferencia"
+                : "Transferí para confirmar"
+              : returnState === "error"
               ? "El pago no salió"
               : "Esperando el pago";
 
@@ -59,13 +72,15 @@ export function OrderView({
           ? "Pasó el tiempo para pagar y los productos volvieron a la tienda. Si querés, armá el carrito de nuevo."
           : order.status === "cancelado"
             ? "Este pedido se canceló. Si pagaste y tenés dudas, escribinos."
-            : returnState === "error"
+            : byTransfer
+              ? "Tus productos ya están apartados. Cuando entre la plata, esta página se actualiza sola."
+              : returnState === "error"
               ? "Mercado Pago rechazó el pago o lo cancelaste. Podés probar con otro medio."
               : "Apenas Mercado Pago nos confirme, esta página se actualiza sola.";
 
   return (
     <>
-      <OrderAutoRefresh active={waiting && returnState !== "error"} />
+      <OrderAutoRefresh active={waiting && !transfer && returnState !== "error"} />
       <FadeInStack className="flex flex-col gap-8">
         <header className="flex flex-col gap-4">
           <div className="flex items-center gap-3">
@@ -76,7 +91,7 @@ export function OrderView({
           </div>
           <h1 className="text-display-l text-ink">{heading}</h1>
           <p className="max-w-sm text-body text-ink-muted">{lead}</p>
-          {holdOpen && order.holdExpiresAt ? (
+          {holdOpen && !byTransfer && order.holdExpiresAt ? (
             <p className="text-caption text-ink-muted">
               Te guardamos los productos hasta las {formatTime(order.holdExpiresAt)}.
             </p>
@@ -100,15 +115,24 @@ export function OrderView({
           <p className="text-caption text-ink-muted">Entrega: {DELIVERY_UI[order.delivery].label}</p>
         </section>
 
+        {byTransfer ? (
+          <TransferPanel
+            data={transfer}
+            whatsappUrl={whatsappUrl}
+            report={reportOrderTransfer.bind(null, order.id)}
+            check={checkOrderTransfer.bind(null, order.id)}
+          />
+        ) : null}
+
         <div className="flex flex-col gap-3">
           {holdOpen && payUrl ? (
             <a href={payUrl} className={buttonClasses({ size: "lg", block: true })}>
               {returnState === "error" ? "Probar de nuevo" : "Volver a Mercado Pago"}
             </a>
           ) : null}
-          {order.status === "pagado" && order.delivery === "coordinar" && whatsappPhone ? (
+          {order.status === "pagado" && order.delivery === "coordinar" && whatsappUrl ? (
             <a
-              href={whatsappLink(whatsappPhone, order)}
+              href={whatsappUrl}
               target="_blank"
               rel="noreferrer"
               className={buttonClasses({ size: "lg", block: true })}

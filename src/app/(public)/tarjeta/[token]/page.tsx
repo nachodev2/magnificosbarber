@@ -46,7 +46,7 @@ async function TarjetaPorLink({ params }: { params: PageProps<"/tarjeta/[token]"
           <p className="text-overline text-ink-muted">Tarjeta de cortes</p>
           <h1 className="text-display-l text-ink">Este link no anda</h1>
           <p className="text-body text-ink-muted">
-            Puede que esté incompleto o que ya no sea válido. Entrá con tu celular y te mandamos un código.
+            Puede que esté incompleto o que ya no sea válido. Entrá con tu celular.
           </p>
         </div>
         <Link href="/tarjeta" className={buttonClasses({ size: "lg", block: true })}>
