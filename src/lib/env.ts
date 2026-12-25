@@ -20,7 +20,7 @@ const schema = z.object({
   MP_ACCESS_TOKEN: z.string().optional(),
   MP_WEBHOOK_SECRET: z.string().optional(),
 
-  // Mail (código de verificación y avisos). Resend (dominio propio) o SMTP (ej. Gmail).
+  // Mail (avisos al barbero y a los clientes que ya lo dejaron). Resend (dominio propio) o SMTP (ej. Gmail).
   MAIL_FROM: z.string().optional(),
   RESEND_API_KEY: z.string().optional(),
   SMTP_URL: z.string().optional(),

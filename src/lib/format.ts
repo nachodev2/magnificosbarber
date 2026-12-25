@@ -16,6 +16,13 @@ export function formatArs(amount: number) {
   return ars.format(amount);
 }
 
+const arsCents = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", minimumFractionDigits: 2 });
+
+/** 359987 → "$ 3.599,87". Solo para transferencias: ahí los centavos importan. */
+export function formatArsCents(cents: number) {
+  return arsCents.format(cents / 100);
+}
+
 /** "martes 17 de diciembre" */
 export function formatDay(date: Date) {
   return new Intl.DateTimeFormat("es-AR", {

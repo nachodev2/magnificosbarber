@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { appointments, barbers, customers, notifications, services } from "@/lib/db/schema";
 import { BUSINESS_TIME_ZONE, formatTime } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
-import { enqueueMail } from "@/modules/notifications";
+import { enqueueMail, enqueueWhatsapp, whatsappConfigured } from "@/modules/notifications";
 import { dayText } from "./display";
 import { manageUrl } from "./token";
 
@@ -35,10 +35,12 @@ function relativeDay(at: Date, now: Date) {
 }
 
 /**
- * Encola los recordatorios al cliente (24 h y 2 h antes) de los turnos confirmados.
+ * Encola los recordatorios al cliente (24 h y 2 h antes) de los turnos confirmados: por WhatsApp si
+ * está configurado; si no, por mail a quienes lo dejaron.
  * Lo llama el cron; después el worker de notifications los manda.
  */
 export async function queueAppointmentReminders(now = new Date()) {
+  const viaWhatsapp = await whatsappConfigured();
   const lastConfirm = db
     .select({
       appointmentId: notifications.appointmentId,
@@ -56,6 +58,7 @@ export async function queueAppointmentReminders(now = new Date()) {
       createdAt: appointments.createdAt,
       confirmedAt: lastConfirm.at,
       customerEmail: customers.email,
+      customerPhone: customers.phone,
       customerName: customers.name,
       serviceName: services.name,
       barberName: barbers.name,
@@ -68,7 +71,9 @@ export async function queueAppointmentReminders(now = new Date()) {
     .where(
       and(
         eq(appointments.status, "confirmado"),
-        isNotNull(customers.email),
+        // Los acompañantes comparten celular con el titular: un solo recordatorio por grupo.
+        eq(appointments.guestNumber, 0),
+        viaWhatsapp ? undefined : isNotNull(customers.email),
         gt(appointments.startsAt, new Date(now.getTime() + RULES[1].from)),
         lte(appointments.startsAt, new Date(now.getTime() + RULES[0].to)),
       ),
@@ -90,12 +95,19 @@ export async function queueAppointmentReminders(now = new Date()) {
         ? `${name ? `${name}, t` : "T"}e esperamos ${when} para tu ${a.serviceName} con ${a.barberName}.\n\nSi no llegás, reprogramalo acá:\n${manageUrl(a.id, true)}`
         : `${name ? `${name}, t` : "T"}e esperamos ${when}${address ? ` en ${address}` : ""}. ¡Nos vemos!`;
 
+    const dedupeKey = `${rule.kind}:${a.id}:${a.startsAt.toISOString()}`;
+    if (viaWhatsapp) {
+      const params = [name ?? "¿cómo va?", when, a.serviceName, manageUrl(a.id, true)];
+      if (await enqueueWhatsapp({ kind: rule.kind, to: a.customerPhone, body, params, dedupeKey, appointmentId: a.id })) queued++;
+      continue;
+    }
+
     const id = await enqueueMail({
       kind: rule.kind,
       to: a.customerEmail ?? "",
       subject: rule.kind === "recordatorio_24h" ? `Recordatorio: tu turno es ${when}` : `Te esperamos ${when}`,
       body,
-      dedupeKey: `${rule.kind}:${a.id}:${a.startsAt.toISOString()}`,
+      dedupeKey,
       appointmentId: a.id,
     });
     if (id) queued++;

@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 import { db, type Tx } from "@/lib/db";
 import { appointments, notifications, type notificationKind } from "@/lib/db/schema";
 import { deliverMail, MailDeliveryError } from "./provider";
+import { deliverWhatsappReminder } from "./whatsapp";
 
 export type NotificationKind = (typeof notificationKind.enumValues)[number];
 
@@ -53,6 +54,25 @@ export async function enqueueMail(input: MailInput, executor: Tx | typeof db = d
   return row?.id ?? null;
 }
 
+/** Deja un recordatorio por WhatsApp en la cola. `params` completa la plantilla, en orden. */
+export async function enqueueWhatsapp(input: Omit<MailInput, "subject"> & { params: string[] }): Promise<string | null> {
+  if (!input.to) return null;
+  const [row] = await db
+    .insert(notifications)
+    .values({
+      kind: input.kind,
+      channel: "whatsapp",
+      toAddress: input.to,
+      body: input.body,
+      templateParams: input.params,
+      dedupeKey: input.dedupeKey,
+      appointmentId: input.appointmentId,
+    })
+    .onConflictDoNothing({ target: notifications.dedupeKey })
+    .returning({ id: notifications.id });
+  return row?.id ?? null;
+}
+
 /**
  * Encola y manda en el momento. Nunca tira error: un aviso que falla no puede romper una
  * reserva ni un webhook. Si falla, queda en la cola y el cron lo reintenta.
@@ -77,7 +97,7 @@ export async function sendMail(input: MailInput): Promise<{ sent: boolean; skipp
       .onConflictDoNothing({ target: notifications.dedupeKey })
       .returning({ id: notifications.id, attempts: notifications.attempts });
     if (!row) return { sent: false, skipped: "duplicado" };
-    const sent = await attempt({ id: row.id, attempts: row.attempts, toAddress: input.to, subject: input.subject, body: input.body });
+    const sent = await attempt({ id: row.id, attempts: row.attempts, channel: "mail", templateParams: null, toAddress: input.to, subject: input.subject, body: input.body });
     return { sent };
   } catch (error) {
     console.error(`[mail] no se pudo registrar ${input.dedupeKey}`, error);
@@ -86,10 +106,21 @@ export async function sendMail(input: MailInput): Promise<{ sent: boolean; skipp
 }
 
 /** Un intento de envío de una fila ya tomada. Actualiza el estado según el resultado. */
-async function attempt(row: { id: string; attempts: number; toAddress: string; subject: string; body: string }): Promise<boolean> {
+async function attempt(row: {
+  id: string;
+  attempts: number;
+  channel: "mail" | "whatsapp";
+  templateParams: string[] | null;
+  toAddress: string;
+  subject: string;
+  body: string;
+}): Promise<boolean> {
   const attempts = row.attempts + 1;
   try {
-    const { providerId } = await deliverMail({ to: row.toAddress, subject: row.subject, text: row.body });
+    const { providerId } =
+      row.channel === "whatsapp"
+        ? await deliverWhatsappReminder(row.toAddress, row.templateParams ?? [])
+        : await deliverMail({ to: row.toAddress, subject: row.subject, text: row.body });
     await db
       .update(notifications)
       .set({ status: "enviado", providerId, sentAt: new Date(), attempts, error: null })
@@ -99,7 +130,7 @@ async function attempt(row: { id: string; attempts: number; toAddress: string; s
     const message = (error instanceof Error ? error.message : String(error)).slice(0, 500);
     const permanent = error instanceof MailDeliveryError && error.permanent;
     const giveUp = permanent || attempts >= MAX_ATTEMPTS;
-    console.error(`[mail] falló (intento ${attempts}${giveUp ? ", no se reintenta" : ""}): ${message}`);
+    console.error(`[avisos] falló (intento ${attempts}${giveUp ? ", no se reintenta" : ""}): ${message}`);
     await db
       .update(notifications)
       .set({
@@ -135,6 +166,8 @@ export async function processMailQueue({ limit = 30, budgetMs = 8_000 } = {}) {
       id: notifications.id,
       kind: notifications.kind,
       attempts: notifications.attempts,
+      channel: notifications.channel,
+      templateParams: notifications.templateParams,
       toAddress: notifications.toAddress,
       subject: notifications.subject,
       body: notifications.body,

@@ -121,7 +121,7 @@ function OrderRow({ order }: { order: AdminOrder }) {
             title="¿Cancelar este pedido?"
             description={
               order.status === "pagado"
-                ? "Los productos vuelven al stock. La plata no se devuelve sola: si corresponde, hacé la devolución desde Mercado Pago."
+                ? "Los productos vuelven al stock. La plata no se devuelve sola: si corresponde, devolvésela al cliente."
                 : "Se libera el stock apartado y el cliente ya no va a poder pagarlo."
             }
             confirmLabel="Sí, cancelar"

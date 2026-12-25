@@ -117,7 +117,7 @@ function DataForm({ customer, onDone }: { customer: { id: string; name: string |
       <Field label="Nombre y apellido" error={e.name}>
         <Input name="name" defaultValue={customer.name ?? ""} required maxLength={80} />
       </Field>
-      <Field label="Mail" optional error={e.email} hint="Adonde le llegan el código y los avisos.">
+      <Field label="Mail" optional error={e.email} hint="Si lo cargás, le llegan los avisos por mail.">
         <Input name="email" type="email" inputMode="email" autoCapitalize="none" spellCheck={false} defaultValue={customer.email ?? ""} />
       </Field>
       <Field label="Notas" optional error={e.notes} hint="Solo las ves vos. Ej. cómo le gusta el corte.">

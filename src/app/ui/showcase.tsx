@@ -105,7 +105,7 @@ export function Showcase() {
               <CardDescription>Solo la primera vez.</CardDescription>
             </CardHeader>
             <div className="flex flex-col gap-4">
-              <Field label="Tu celular" hint="Te mandamos un código por mail.">
+              <Field label="Tu celular" hint="Con código de área, sin 0 ni 15.">
                 <Input type="tel" inputMode="tel" autoComplete="tel" placeholder="381 555-1234" />
               </Field>
               <Field label="Nombre" error="Contanos cómo te llamás.">

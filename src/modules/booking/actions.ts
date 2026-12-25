@@ -1,12 +1,15 @@
 "use server";
 
 import { z } from "zod";
-import { getCustomerSession } from "@/modules/otp";
+import { paymentHandlers } from "@/app/api/webhooks/mercadopago/handlers";
+import { destroyCustomerSession, getCustomerSession } from "@/modules/otp/session";
+import { reconcileTransfers } from "@/modules/payments";
 import { getAvailability, getBookingCatalog } from "./queries";
 import { getAppointmentDetails } from "./details";
 import { cancelByToken, createBooking, type BookingResult } from "./reserve";
 import { getRescheduleAvailability, rescheduleAppointment } from "./reschedule";
 import { isLocalDate } from "./time";
+import { reportTransfer } from "./transfer";
 
 const localDate = z.string().refine(isLocalDate, "Fecha inválida");
 
@@ -37,9 +40,11 @@ export async function getAvailabilityAction(input: z.input<typeof availabilitySc
 const bookingSchema = z.object({
   serviceId: z.uuid(),
   barberId: z.uuid().nullable(),
-  startsAt: z.iso.datetime(),
+  /** Un horario por persona; el primero es el del titular. */
+  startsAt: z.array(z.iso.datetime()).min(1).max(7),
   useReward: z.boolean(),
   paymentMode: z.enum(["sena", "total"]).default("sena"),
+  paymentMethod: z.enum(["transferencia", "mercado_pago"]).optional(),
   /** El cliente aceptó las condiciones del cartel (seña o beneficio). */
   termsAccepted: z.literal(true, { error: "Aceptá las condiciones para seguir." }),
 });
@@ -51,10 +56,13 @@ export async function createBookingAction(input: z.input<typeof bookingSchema>):
     return { ok: false, error: terms ? terms.message : "Revisá los datos del turno." };
   }
   const customer = await getCustomerSession();
-  if (!customer) return { ok: false, error: "Verificá tu teléfono para seguir." };
+  if (!customer) return { ok: false, error: "Poné tu celular para seguir.", code: "needs_name" };
   try {
-    const { serviceId, barberId, startsAt, useReward, paymentMode } = parsed.data;
-    return await createBooking(customer, { serviceId, barberId, useReward, paymentMode, startsAt: new Date(startsAt) });
+    const { startsAt, ...data } = parsed.data;
+    const result = await createBooking(customer, { ...data, startsAt: startsAt.map((s) => new Date(s)) });
+    // Terminó la reserva: en este celular no queda nada del cliente.
+    if (result.ok) await destroyCustomerSession();
+    return result;
   } catch (error) {
     console.error("[booking] error reservando", error);
     return { ok: false, error: "Algo falló al reservar. Probá de nuevo." };
@@ -70,6 +78,28 @@ export async function cancelBookingAction(input: z.input<typeof cancelSchema>) {
 }
 
 const tokenSchema = z.string().min(20).max(100);
+
+/** "Ya transferí": guarda el horario mientras se busca el ingreso. */
+export async function reportTransferAction(token: string) {
+  const parsed = tokenSchema.safeParse(token);
+  if (!parsed.success) return { ok: false as const, error: "Link inválido." };
+  const result = await reportTransfer(parsed.data);
+  if (result.ok) await lookForTransfers();
+  return result;
+}
+
+/** La pantalla del cliente la llama cada tanto mientras espera que se vea la transferencia. */
+export async function checkTransferAction(token: string): Promise<{ settled: boolean }> {
+  const parsed = tokenSchema.safeParse(token);
+  if (!parsed.success) return { settled: false };
+  await lookForTransfers();
+  const a = await getAppointmentDetails({ token: parsed.data });
+  return { settled: Boolean(a) && a!.status !== "pendiente_pago" };
+}
+
+async function lookForTransfers() {
+  await reconcileTransfers(paymentHandlers).catch((e) => console.error("[booking] buscando transferencias", e));
+}
 
 const rescheduleOptionsSchema = z.object({ token: tokenSchema, from: localDate, days: z.number().int().min(1).max(31) });
 

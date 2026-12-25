@@ -9,6 +9,7 @@ import { BookingFlow } from "@/modules/booking/components/booking-flow";
 import { getBookingCatalog, hasActiveRewardAppointment } from "@/modules/booking/queries";
 import { canRedeemFree, getLoyaltyProgram } from "@/modules/loyalty";
 import { getCustomerSession } from "@/modules/otp";
+import { availablePaymentMethods } from "@/modules/payments";
 
 export const metadata: Metadata = {
   title: "Sacar turno",
@@ -43,11 +44,12 @@ async function BookingLoader() {
     <BookingFlow
       services={catalog.services}
       barbers={catalog.barbers}
-      initialCustomer={customer}
       freeEligible={freeEligible}
       program={program}
       rescheduleNoticeMinutes={settings.booking_reschedule_notice_minutes}
       allowFullPayment={settings.booking_allow_full_payment}
+      paymentMethods={availablePaymentMethods(settings)}
+      maxCompanions={settings.booking_max_companions}
       mpSurchargePercent={settings.mp_surcharge_percent}
       windowDays={Math.min(settings.booking_window_days, 31)}
     />

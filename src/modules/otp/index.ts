@@ -1,10 +1,12 @@
 /**
- * Módulo otp: el cliente se identifica con su celular y un código que le llega por mail, sin cuenta.
- * La primera vez deja nombre, apellido y mail; después el código va siempre a ese mail.
+ * Módulo otp: el cliente se identifica solo con su celular, sin cuenta, mail ni código.
+ * La primera vez deja su nombre. Como no se verifica que el número sea suyo, con el celular solo se
+ * reserva y se ven los sellos: mover o cancelar un turno pide el link privado (/turno/<token>).
+ * La sesión dura 20 minutos y se borra al terminar la reserva o el pedido.
  *
  * Servidor:  getCustomerSession() (dentro de <Suspense>), requireCustomer() en Server Actions.
- * Acciones:  requestOtp, verifyOtp, setCustomerName, signOutCustomer.
- * Cliente:   <PhoneVerification onVerified={(c) => …} /> desde "@/modules/otp/components/phone-verification".
+ * Acciones:  identifyCustomer, signOutCustomer.
+ * Cliente:   <CustomerIdentify onDone={(c) => …} /> desde "@/modules/otp/components/customer-identify".
  */
-export { CustomerAuthError, getCustomerSession, requireCustomer, type CustomerSession } from "./session";
-export { requestOtp, setCustomerName, signOutCustomer, verifyOtp } from "./actions";
+export { CustomerAuthError, destroyCustomerSession, getCustomerSession, requireCustomer, type CustomerSession } from "./session";
+export { identifyCustomer, signOutCustomer } from "./actions";

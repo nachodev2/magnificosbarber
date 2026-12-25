@@ -1,33 +1,36 @@
 "use client";
 
-import { ArrowLeft, Gift } from "lucide-react";
+import { ArrowLeft, Gift, Minus, Plus } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { formatArs, formatDuration } from "@/lib/format";
+import { formatArs, formatDuration, formatTime } from "@/lib/format";
 import { ease, transition } from "@/lib/motion";
 import { formatArPhone } from "@/lib/phone";
 import { signOutCustomer } from "@/modules/otp/actions";
 import { MpFeeNote } from "@/modules/payments/components/mp-fee-note";
-import { PhoneVerification } from "@/modules/otp/components/phone-verification";
+import type { PaymentMethod } from "@/modules/payments/methods";
+import { CustomerIdentify } from "@/modules/otp/components/customer-identify";
 import type { CustomerSession } from "@/modules/otp";
 import { createBookingAction, getAvailabilityAction, type DayDTO } from "../actions";
 import { initials, whenText, whenTitle } from "../display";
 import { todayLocal } from "../time";
 import type { BookingBarber, BookingService } from "../queries";
-import { canPayInFull, quote, type PaymentMode } from "../pricing";
+import { planParty } from "../party";
+import { canPayInFull, quote, quoteParty, type PaymentMode } from "../pricing";
 import { ChoiceRow } from "./choice-row";
 import { SlotPicker } from "./slot-picker";
 import { TermsSheet, type TermsKind } from "./terms-sheet";
 import { rewardLabel, type LoyaltyProgram } from "@/modules/loyalty/rules";
 
-type Step = "servicio" | "barbero" | "horario" | "datos" | "confirmar";
+type Step = "servicio" | "barbero" | "personas" | "horario" | "datos" | "confirmar";
 
 const TITLES: Record<Step, string> = {
   servicio: "¿Qué te hacés?",
   barbero: "¿Con quién?",
+  personas: "¿Cuántos vienen?",
   horario: "¿Cuándo venís?",
   datos: "Tus datos",
   confirmar: "Revisá y confirmá",
@@ -38,23 +41,27 @@ const ANY = "any";
 export function BookingFlow({
   services,
   barbers,
-  initialCustomer,
   freeEligible,
   windowDays,
   program,
   rescheduleNoticeMinutes,
   allowFullPayment,
   mpSurchargePercent,
+  paymentMethods,
+  maxCompanions,
 }: {
   services: BookingService[];
   barbers: BookingBarber[];
-  initialCustomer: CustomerSession | null;
   freeEligible: boolean;
   program: LoyaltyProgram;
   rescheduleNoticeMinutes: number;
   allowFullPayment: boolean;
   /** Recargo de Mercado Pago en % (Ajustes). Los precios de la app no lo incluyen. */
   mpSurchargePercent: number;
+  /** Medios de pago prendidos en Ajustes (siempre hay al menos uno). */
+  paymentMethods: PaymentMethod[];
+  /** Acompañantes que se pueden sumar. 0 = no se pregunta. */
+  maxCompanions: number;
   windowDays: number;
 }) {
   const router = useRouter();
@@ -65,7 +72,9 @@ export function BookingFlow({
   const [days, setDays] = useState<DayDTO[] | null>(null);
   const [date, setDate] = useState<string | null>(null);
   const [slot, setSlot] = useState<string | null>(null);
-  const [customer, setCustomer] = useState(initialCustomer?.name ? initialCustomer : null);
+  const [customer, setCustomer] = useState<CustomerSession | null>(null);
+  const [people, setPeople] = useState(1);
+  const [method, setMethod] = useState<PaymentMethod>(paymentMethods[0]);
   const [free, setFree] = useState<boolean | null>(null);
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("sena");
   const [error, setError] = useState<string | null>(null);
@@ -88,17 +97,37 @@ export function BookingFlow({
   const useReward = canUseFree && free === true;
   const isFreeCut = useReward && program.reward === "corte_gratis";
   const discountPercent = useReward && program.reward === "descuento" ? program.discountPercent : 0;
-  const pricing = service ? quote(service, { isFree: isFreeCut, discountPercent, mode: "sena" }) : null;
+  const priceOptions = { isFree: isFreeCut, discountPercent, people };
+  const pricing = service ? quoteParty(service, { ...priceOptions, mode: "sena" }) : null;
   const totalArs = pricing?.totalArs ?? 0;
   const fullOption = pricing ? canPayInFull(pricing, allowFullPayment) : false;
   const paidInFull = fullOption && paymentMode === "total";
-  /** Lo que se cobra ahora por Mercado Pago. */
+  /** Lo que se cobra ahora, por el medio elegido. */
   const depositArs = paidInFull ? totalArs : (pricing?.depositArs ?? 0);
-  const termsKind: TermsKind | null = isFreeCut ? "corte_gratis" : depositArs > 0 ? (discountPercent > 0 ? "descuento" : "sena") : null;
+  const termsKind: TermsKind | null =
+    isFreeCut && depositArs === 0 ? "corte_gratis" : depositArs > 0 ? (useReward ? "beneficio" : "sena") : null;
+  const byTransfer = method === "transferencia";
+
+  // Con acompañantes solo sirven los horarios desde los que entran todos ese mismo día.
+  const partyDays = useMemo(() => {
+    if (!days || !service || people === 1) return days;
+    return days.map((d) => {
+      const slots = d.slots.map((s) => ({ startsAt: Date.parse(s.startsAt), barberIds: s.barberIds }));
+      return { ...d, slots: d.slots.filter((s) => planParty(slots, Date.parse(s.startsAt), people, service.durationMin)) };
+    });
+  }, [days, service, people]);
+  /** Horario de cada persona, el titular primero. */
+  const turns = useMemo(() => {
+    const day = days?.find((d) => d.slots.some((s) => s.startsAt === slot));
+    if (!day || !service || !slot) return [];
+    const slots = day.slots.map((s) => ({ startsAt: Date.parse(s.startsAt), barberIds: s.barberIds }));
+    return (planParty(slots, Date.parse(slot), people, service.durationMin) ?? []).map((t) => new Date(t.startsAt).toISOString());
+  }, [days, service, slot, people]);
 
   const steps: Step[] = [
     "servicio",
     ...(multiBarber ? (["barbero"] as const) : []),
+    ...(maxCompanions > 0 ? (["personas"] as const) : []),
     "horario",
     ...(customer ? [] : (["datos"] as const)),
     "confirmar",
@@ -137,22 +166,29 @@ export function BookingFlow({
     getAvailabilityAction({ serviceId: svc.id, barberId: bId, from: todayLocal(), days: windowDays }).then((result) => {
       if (id !== request.current) return;
       setDays(result);
-      setDate((current) =>
-        current && result.some((d) => d.date === current && d.slots.length) ? current : (result.find((d) => d.slots.length)?.date ?? null),
-      );
     });
   }
 
+  const shownDate =
+    date && partyDays?.some((d) => d.date === date && d.slots.length) ? date : (partyDays?.find((d) => d.slots.length)?.date ?? null);
+
+  function choosePeople(n: number) {
+    if (n === people) return;
+    setPeople(n);
+    setSlot(null);
+  }
+
   function submit() {
-    if (!service || !slot) return;
+    if (!service || !turns.length) return;
     setError(null);
     startSubmit(async () => {
       const res = await createBookingAction({
         serviceId: service.id,
         barberId,
-        startsAt: slot,
+        startsAt: turns,
         useReward,
         paymentMode: paidInFull ? "total" : "sena",
+        paymentMethod: method,
         termsAccepted: true,
       });
       if (res.ok) {
@@ -243,7 +279,7 @@ export function BookingFlow({
                         setBarberChoice(null);
                         if (!many) loadDays(s, options[0]?.id ?? null);
                       }
-                      go(many ? "barbero" : "horario");
+                      go(many ? "barbero" : maxCompanions > 0 ? "personas" : "horario");
                     }}
                     title={s.name}
                     description={
@@ -304,6 +340,42 @@ export function BookingFlow({
             </div>
           ) : null}
 
+          {step === "personas" ? (
+            <div className="flex flex-col gap-3">
+              <ChoiceRow
+                selected={people === 1}
+                onSelect={() => {
+                  choosePeople(1);
+                  goNext();
+                }}
+                title="Vengo por mi cuenta"
+                description="Un solo turno."
+              />
+              <ChoiceRow
+                selected={people > 1}
+                onSelect={() => choosePeople(Math.max(2, people))}
+                title="Vengo con más gente"
+                description="Les guardamos los horarios que siguen, uno por persona."
+              />
+              <AnimatePresence initial={false}>
+                {people > 1 ? (
+                  <motion.div
+                    key="cuantos"
+                    initial={{ opacity: 0, y: -8 }}
+                    animate={{ opacity: 1, y: 0, transition: transition.enter }}
+                    exit={{ opacity: 0, transition: transition.exit }}
+                    className="flex flex-col gap-6 pt-3"
+                  >
+                    <PeopleStepper value={people} max={maxCompanions + 1} onChange={choosePeople} />
+                    <Button block size="lg" onClick={goNext}>
+                      Seguir
+                    </Button>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+            </div>
+          ) : null}
+
           {step === "horario" ? (
             <div className="flex flex-col gap-6">
               {notice ? (
@@ -312,9 +384,9 @@ export function BookingFlow({
                 </p>
               ) : null}
               <SlotPicker
-                days={days}
-                loading={days === null}
-                date={date}
+                days={partyDays}
+                loading={partyDays === null}
+                date={shownDate}
                 onDateChange={(d) => {
                   setDate(d);
                   setNotice(null);
@@ -331,10 +403,10 @@ export function BookingFlow({
           {step === "datos" ? (
             <div className="flex flex-col gap-4">
               <p className="text-body text-ink-muted">
-                No hace falta crear una cuenta ni contraseña: con tu celular y tu mail te mandamos la confirmación y ves tu tarjeta de cortes.
+                Con tu celular alcanza: sin cuenta, sin contraseña y sin mail.
               </p>
-              <PhoneVerification
-                onVerified={(c) => {
+              <CustomerIdentify
+                onDone={(c) => {
                   setCustomer(c);
                   router.refresh();
                   go("confirmar");
@@ -349,7 +421,18 @@ export function BookingFlow({
                 <SummaryRow label="Servicio" value={`${service.name} · ${formatDuration(service.durationMin)}`} onEdit={() => go("servicio", -1)} />
                 <SummaryRow
                   label="Cuándo"
-                  value={whenTitle(slot)}
+                  value={
+                    turns.length > 1 ? (
+                      <>
+                        {whenTitle(slot)}
+                        <span className="block text-caption text-ink-muted" data-numeric>
+                          {turns.length} personas: {turns.map((t) => formatTime(new Date(t))).join(", ")}
+                        </span>
+                      </>
+                    ) : (
+                      whenTitle(slot)
+                    )
+                  }
                   onEdit={() => go("horario", -1)}
                 />
                 <SummaryRow
@@ -375,20 +458,32 @@ export function BookingFlow({
                 <fieldset className="flex flex-col gap-3">
                   <legend className="mb-3 flex items-center gap-2 text-title text-ink">
                     <Gift aria-hidden="true" className="size-5 text-primary" />
-                    {program.reward === "corte_gratis" ? "¿Es tu corte gratis?" : `¿Usás tu ${program.discountPercent}% de descuento?`}
+                    {program.reward === "corte_gratis"
+                      ? "¿Es tu corte gratis?"
+                      : program.reward === "descuento"
+                        ? `¿Usás tu ${program.discountPercent}% de descuento?`
+                        : "¿Usás tu beneficio?"}
                   </legend>
                   <p className="-mt-1 text-caption text-ink-muted">
                     Completaste tu tarjeta de {program.cutsRequired} cortes:{" "}
-                    {program.reward === "corte_gratis" ? "este puede ir por la casa." : `este tiene ${rewardLabel(program)}.`}
+                    {program.reward === "corte_gratis"
+                      ? "este puede ir por la casa."
+                      : program.reward === "descuento"
+                        ? `este tiene ${rewardLabel(program)}.`
+                        : `en este te llevás: ${rewardLabel(program)}.`}
                   </p>
                   <ChoiceRow
                     selected={free === true}
                     onSelect={() => setFree(true)}
-                    title={program.reward === "corte_gratis" ? "Sí, uso mi corte gratis" : "Sí, uso mi descuento"}
+                    title={program.reward === "corte_gratis" ? "Sí, uso mi corte gratis" : program.reward === "descuento" ? "Sí, uso mi descuento" : "Sí, lo uso en este turno"}
                     description={
                       program.reward === "corte_gratis"
-                        ? "No pagás seña."
-                        : rewardQuoteText(service, program.discountPercent)
+                        ? people > 1
+                          ? "Tu corte no lleva seña; el de los demás, sí."
+                          : "No pagás seña."
+                        : program.reward === "descuento"
+                          ? rewardQuoteText(service, program.discountPercent)
+                          : "El turno se paga normal y te lo damos en el local."
                     }
                   />
                   <ChoiceRow
@@ -422,6 +517,27 @@ export function BookingFlow({
                 </fieldset>
               ) : null}
 
+              {depositArs > 0 && paymentMethods.length > 1 ? (
+                <fieldset className="flex flex-col gap-3">
+                  <legend className="mb-3 text-title text-ink">¿Por dónde pagás?</legend>
+                  {paymentMethods.map((m) => (
+                    <ChoiceRow
+                      key={m}
+                      selected={method === m}
+                      onSelect={() => setMethod(m)}
+                      title={m === "transferencia" ? "Transferencia" : "Mercado Pago"}
+                      description={
+                        m === "transferencia"
+                          ? "Desde cualquier banco o billetera, sin recargo."
+                          : mpSurchargePercent > 0
+                            ? "Con tarjeta o dinero en cuenta. Suma comisiones."
+                            : "Con tarjeta o dinero en cuenta."
+                      }
+                    />
+                  ))}
+                </fieldset>
+              ) : null}
+
               <AnimatePresence mode="wait" initial={false}>
                 <motion.p
                   key={`${termsKind ?? "none"}-${paidInFull}`}
@@ -430,13 +546,13 @@ export function BookingFlow({
                   exit={{ opacity: 0, transition: transition.exit }}
                   className="text-caption text-ink-muted"
                 >
-                  {isFreeCut
+                  {termsKind === "corte_gratis"
                     ? "Si no venís y no reprogramaste antes, perdés el corte gratis."
                     : paidInFull
-                      ? "Los turnos pagos no se cancelan: si no podés venir, lo reprogramás desde el link que te mandamos por mail."
+                      ? "Los turnos pagos no se cancelan: si no podés venir, lo reprogramás desde el link de tu turno."
                       : depositArs > 0
-                      ? `La seña se descuenta del total (${formatArs(totalArs)}). Los turnos con seña no se cancelan: si no podés venir, lo reprogramás desde el link que te mandamos por mail.`
-                      : "Podés reprogramarlo o cancelarlo desde el link que te mandamos por mail."}
+                      ? `La seña se descuenta del total (${formatArs(totalArs)}). Los turnos con seña no se cancelan: si no podés venir, lo reprogramás desde el link de tu turno.`
+                      : "Podés reprogramarlo o cancelarlo desde el link de tu turno."}
                 </motion.p>
               </AnimatePresence>
 
@@ -471,6 +587,11 @@ export function BookingFlow({
                     ) : (
                       <>Te atiende el primero disponible {whenText(slot)}.</>
                     )}
+                    {turns.length > 1 ? (
+                      <span className="block text-caption text-ink-muted" data-numeric>
+                        Horarios para los {turns.length}: {turns.map((t) => formatTime(new Date(t))).join(", ")}.
+                      </span>
+                    ) : null}
                   </p>
                   <Button block size="lg" onClick={goNext}>
                     Seguir
@@ -485,7 +606,7 @@ export function BookingFlow({
                   disabled={canUseFree && free === null}
                   onClick={() => (termsKind ? setTermsOpen(true) : submit())}
                 >
-                  {isFreeCut
+                  {termsKind === "corte_gratis"
                     ? "Confirmar corte gratis"
                     : paidInFull
                       ? `Pagar ${formatArs(depositArs)}`
@@ -496,8 +617,12 @@ export function BookingFlow({
               ) : null}
               {step === "confirmar" && service && depositArs > 0 ? (
                 <div className="flex flex-col gap-1">
-                  <p className="text-center text-caption text-ink-muted">Pagás con Mercado Pago. Te guardamos el horario unos minutos.</p>
-                  <MpFeeNote items={[{ unitPriceArs: depositArs, quantity: 1 }]} percent={mpSurchargePercent} />
+                  <p className="text-center text-caption text-ink-muted">
+                    {byTransfer
+                      ? "Pagás por transferencia. En el próximo paso te damos el alias."
+                      : "Pagás con Mercado Pago. Te guardamos el horario unos minutos."}
+                  </p>
+                  {byTransfer ? null : <MpFeeNote items={[{ unitPriceArs: depositArs, quantity: 1 }]} percent={mpSurchargePercent} />}
                 </div>
               ) : null}
             </div>
@@ -512,7 +637,8 @@ export function BookingFlow({
           kind={termsKind}
           depositArs={depositArs}
           paidInFull={paidInFull}
-          discountPercent={discountPercent}
+          rewardText={rewardLabel(program)}
+          byTransfer={byTransfer}
           cutsRequired={program.cutsRequired}
           rescheduleNoticeMinutes={rescheduleNoticeMinutes}
           loading={submitting}
@@ -527,6 +653,31 @@ function rewardQuoteText(service: BookingService, discountPercent: number) {
   const q = quote(service, { isFree: false, discountPercent, mode: "sena" });
   const total = `Total ${formatArs(q.totalArs)} en vez de ${formatArs(service.priceArs)}.`;
   return q.depositArs > 0 ? `${total} Seña de ${formatArs(q.depositArs)}.` : total;
+}
+
+/** Cantidad de personas, contando a quien reserva. */
+function PeopleStepper({ value, max, onChange }: { value: number; max: number; onChange: (n: number) => void }) {
+  const button =
+    "grid size-12 place-items-center rounded-md border border-line-strong bg-surface-raised text-ink transition-[transform,background-color] duration-[var(--mb-duration-fast)] ease-out-strong hover:bg-surface-sunken active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-40";
+  return (
+    <div className="flex items-center justify-between gap-4" role="group" aria-label="Cantidad de personas">
+      <span className="flex flex-col">
+        <span className="text-label text-ink">¿Cuántos son en total?</span>
+        <span className="text-caption text-ink-muted">Contándote a vos.</span>
+      </span>
+      <span className="flex items-center gap-2">
+        <button type="button" className={button} onClick={() => onChange(value - 1)} disabled={value <= 2} aria-label="Uno menos">
+          <Minus aria-hidden="true" className="size-4" />
+        </button>
+        <output aria-live="polite" className="w-10 text-center text-display-m text-ink" data-numeric>
+          {value}
+        </output>
+        <button type="button" className={button} onClick={() => onChange(value + 1)} disabled={value >= max} aria-label="Uno más">
+          <Plus aria-hidden="true" className="size-4" />
+        </button>
+      </span>
+    </div>
+  );
 }
 
 function SummaryRow({

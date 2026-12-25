@@ -9,11 +9,12 @@ import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
 import { formatArs } from "@/lib/format";
 import { fadeUp, transition } from "@/lib/motion";
-import { getMpSurchargePercent, refreshCart, startCheckout } from "../checkout";
+import { getCheckoutOptions, refreshCart, startCheckout } from "../checkout";
 import { MpFeeNote } from "@/modules/payments/components/mp-fee-note";
 import { DELIVERY_UI, type OrderDelivery } from "../status";
 import { cart, cartTotals, MAX_QTY, useCart, type CartItem } from "./cart-store";
-import { PhoneVerification } from "@/modules/otp/components/phone-verification";
+import type { PaymentMethod } from "@/modules/payments/methods";
+import { CustomerIdentify } from "@/modules/otp/components/customer-identify";
 import { ProductThumb } from "./product-thumb";
 
 const CartUiContext = createContext<{ open: () => void } | null>(null);
@@ -96,12 +97,14 @@ function CartContents({ onClose }: { onClose: () => void }) {
   const [notice, setNotice] = useState<{ tone: "info" | "error"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
   const [redirecting, setRedirecting] = useState(false);
-  const [surcharge, setSurcharge] = useState<number | null>(null);
+  const [options, setOptions] = useState<{ methods: PaymentMethod[]; surchargePercent: number } | null>(null);
+  const [picked, setPicked] = useState<PaymentMethod | null>(null);
+  const method = picked ?? options?.methods[0] ?? null;
 
   useEffect(() => {
     let cancelled = false;
-    getMpSurchargePercent()
-      .then((p) => !cancelled && setSurcharge(p))
+    getCheckoutOptions()
+      .then((o) => !cancelled && setOptions(o))
       .catch(() => {});
     return () => {
       cancelled = true;
@@ -131,6 +134,7 @@ function CartContents({ onClose }: { onClose: () => void }) {
       const res = await startCheckout({
         lines: cart.snapshot().map((i) => ({ productId: i.productId, qty: i.qty })),
         delivery,
+        method: method ?? undefined,
       });
       if (res.ok) {
         setRedirecting(true);
@@ -164,10 +168,10 @@ function CartContents({ onClose }: { onClose: () => void }) {
     return (
       <motion.div variants={fadeUp} initial="hidden" animate="show" className="flex flex-col gap-4">
         <p className="text-body text-ink-muted">
-          Para comprar necesitamos tu celular. Te mandamos un código por mail, sin crear cuenta.
+          Para comprar necesitamos tu celular, sin crear cuenta.
         </p>
-        <PhoneVerification
-          onVerified={() => {
+        <CustomerIdentify
+          onDone={() => {
             setStep("cart");
             pay();
           }}
@@ -196,7 +200,25 @@ function CartContents({ onClose }: { onClose: () => void }) {
         </AnimatePresence>
       </ul>
 
-      <DeliveryChoice value={delivery} onChange={setDelivery} />
+      <RadioCards
+        legend="¿Cómo lo recibís?"
+        value={delivery}
+        onChange={setDelivery}
+        options={(Object.keys(DELIVERY_UI) as OrderDelivery[]).map((value) => ({ value, ...DELIVERY_UI[value] }))}
+      />
+
+      {options && method && options.methods.length > 1 ? (
+        <RadioCards
+          legend="¿Por dónde pagás?"
+          value={method}
+          onChange={setPicked}
+          options={options.methods.map((value) =>
+            value === "transferencia"
+              ? { value, label: "Transferencia", hint: "Desde cualquier banco o billetera, sin recargo." }
+              : { value, label: "Mercado Pago", hint: "Con tarjeta o dinero en cuenta." },
+          )}
+        />
+      ) : null}
 
       <div className="flex flex-col gap-4 border-t border-line pt-4">
         <div className="flex items-baseline justify-between">
@@ -227,14 +249,14 @@ function CartContents({ onClose }: { onClose: () => void }) {
         </AnimatePresence>
 
         <Button size="lg" block loading={pending || redirecting} onClick={pay}>
-          Pagar con Mercado Pago
+          {method === "transferencia" ? "Pagar por transferencia" : method ? "Pagar con Mercado Pago" : "Pagar"}
         </Button>
         <div className="flex flex-col gap-1">
           <p className="text-center text-caption text-ink-muted">
             Te guardamos los productos unos minutos mientras pagás.
           </p>
-          {surcharge != null ? (
-            <MpFeeNote items={items.map((i) => ({ unitPriceArs: i.priceArs, quantity: i.qty }))} percent={surcharge} />
+          {options && method === "mercado_pago" ? (
+            <MpFeeNote items={items.map((i) => ({ unitPriceArs: i.priceArs, quantity: i.qty }))} percent={options.surchargePercent} />
           ) : null}
         </div>
       </div>
@@ -298,12 +320,22 @@ function QtyButton({
   );
 }
 
-function DeliveryChoice({ value, onChange }: { value: OrderDelivery; onChange: (v: OrderDelivery) => void }) {
+function RadioCards<T extends string>({
+  legend,
+  options,
+  value,
+  onChange,
+}: {
+  legend: string;
+  options: { value: T; label: string; hint: string }[];
+  value: T;
+  onChange: (v: T) => void;
+}) {
   const name = useId();
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-label text-ink">¿Cómo lo recibís?</legend>
-      {(Object.keys(DELIVERY_UI) as OrderDelivery[]).map((key) => {
+      <legend className="mb-2 text-label text-ink">{legend}</legend>
+      {options.map(({ value: key, label, hint }) => {
         const checked = value === key;
         return (
           <label
@@ -339,8 +371,8 @@ function DeliveryChoice({ value, onChange }: { value: OrderDelivery; onChange: (
               ) : null}
             </span>
             <span className="flex flex-col gap-1">
-              <span className="text-label text-ink">{DELIVERY_UI[key].label}</span>
-              <span className="text-caption text-ink-muted">{DELIVERY_UI[key].hint}</span>
+              <span className="text-label text-ink">{label}</span>
+              <span className="text-caption text-ink-muted">{hint}</span>
             </span>
           </label>
         );

@@ -13,7 +13,7 @@ export function useField() {
 
 /**
  * Campo con label real, texto de ayuda y error accesibles.
- *   <Field label="Tu celular" hint="Te mandamos un código por mail" error={errors.phone}>
+ *   <Field label="Tu celular" hint="Con código de área" error={errors.phone}>
  *     <Input type="tel" name="phone" autoComplete="tel" />
  *   </Field>
  */

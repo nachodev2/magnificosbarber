@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { processMpPayment, verifyMpSignature } from "@/modules/payments";
+import { processMpPayment, reconcileTransfers, verifyMpSignature } from "@/modules/payments";
 import { paymentHandlers } from "./handlers";
 
 /**
@@ -32,7 +32,8 @@ export async function POST(request: NextRequest) {
   if (!valid) return new Response("Firma inválida", { status: 401 });
 
   try {
-    await processMpPayment(dataId, paymentHandlers);
+    // Si no es un cobro nuestro, puede ser una transferencia al alias: se busca ya.
+    if ((await processMpPayment(dataId, paymentHandlers)) === "ajeno") await reconcileTransfers(paymentHandlers, { force: true });
     return new Response(null, { status: 200 });
   } catch (error) {
     console.error(`[mp] error procesando el pago ${dataId}`, error);

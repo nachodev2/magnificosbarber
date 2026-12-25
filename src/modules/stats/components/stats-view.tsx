@@ -65,7 +65,7 @@ export function StatsView({ stats, showBarbers }: { stats: Stats; showBarbers: b
           Ingresos
         </h2>
         <dl className="grid gap-3 sm:grid-cols-3">
-          <Tile label="Señas cobradas" value={formatArs(stats.depositsArs)} hint="por Mercado Pago" />
+          <Tile label="Señas cobradas" value={formatArs(stats.depositsArs)} hint="antes del turno" />
           <Tile label="Tienda" value={formatArs(stats.shopArs)} hint={`${stats.shopOrders} ${stats.shopOrders === 1 ? "pedido" : "pedidos"}`} />
           <Tile label="Cortes finalizados" value={formatArs(stats.billedArs)} hint="precio de lista, sin los gratis" />
         </dl>

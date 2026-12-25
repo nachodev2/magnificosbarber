@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gt, gte, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { db, type Tx } from "@/lib/db";
 import {
   BLOCKING_STATUSES,
@@ -80,7 +80,7 @@ export async function hasActiveRewardAppointment(customerId: string) {
     .where(
       and(
         eq(appointments.customerId, customerId),
-        or(eq(appointments.isFree, true), gt(appointments.discountPercent, 0)),
+        or(eq(appointments.isFree, true), gt(appointments.discountPercent, 0), isNotNull(appointments.rewardText)),
         or(
           inArray(appointments.status, ["confirmado", "en_curso"]),
           and(eq(appointments.status, "pendiente_pago"), gt(appointments.holdExpiresAt, now)),

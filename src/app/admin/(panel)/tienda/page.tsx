@@ -19,7 +19,7 @@ const FILTER_LABEL: Record<OrderFilter, string> = {
 
 const EMPTY: Record<OrderFilter, { title: string; description: string }> = {
   activos: { title: "No hay pedidos para resolver", description: "Cuando alguien compre en la tienda, lo vas a ver acá." },
-  pendiente_pago: { title: "Nadie está pagando ahora", description: "Acá aparecen las compras mientras el cliente está en Mercado Pago." },
+  pendiente_pago: { title: "Nadie está pagando ahora", description: "Acá aparecen las compras mientras el cliente termina de pagar." },
   pagado: { title: "No hay pedidos para entregar", description: "Los pedidos pagados esperan acá hasta que los marques como entregados." },
   entregado: { title: "Todavía no entregaste pedidos", description: "" },
   cancelados: { title: "No hay pedidos cancelados", description: "" },
