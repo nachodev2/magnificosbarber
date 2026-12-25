@@ -91,7 +91,7 @@ async function TurnoLoader({ params, searchParams }: Pick<PageProps<"/turno/[tok
               cbu: settings.transfer_cbu,
               holder: settings.transfer_holder,
               dueCents: due,
-              reported: transfer.reportedAt !== null,
+              reportedAt: transfer.reportedAt?.toISOString() ?? null,
               holdUntil: appointment.holdExpiresAt.toISOString(),
               automatic,
             }

@@ -11,7 +11,7 @@ import { formatArsCents, formatDay, formatTime } from "@/lib/format";
 import { arPhoneSchema } from "@/lib/phone";
 import { seal } from "@/lib/secret-box";
 import { getSettings, setSetting, type SettingKey } from "@/lib/settings";
-import { deliverWhatsappReminder } from "@/modules/notifications";
+import { deliverWhatsapp } from "@/modules/notifications";
 import { listIncomingTransfers } from "@/modules/payments";
 import { type ActionState, failure, invalid, pgCode, success } from "./action-state";
 import { barberSchema, exceptionSchema, formBoolean, idSchema, serviceSchema, weeklyScheduleSchema } from "./schemas";
@@ -248,6 +248,7 @@ const editableSettings = z.object({
       .transform((n) => Math.round(n * 100) / 100),
   ),
   agenda_start_prompt_minutes: minutes(0, 60),
+  whatsapp_confirm_template: z.string().trim().regex(/^[a-z0-9_]+$/, "Va en minúsculas y con guiones bajos."),
   whatsapp_phone: z
     .string()
     .transform((v) => v.replace(/\D/g, ""))
@@ -304,7 +305,7 @@ export async function testWhatsapp(phone: string): Promise<ActionState> {
   const to = arPhoneSchema.safeParse(phone);
   if (!to.success) return failure("Revisá el celular: con código de área, sin 0 ni 15.");
   try {
-    await deliverWhatsappReminder(to.data, ["Prueba", "mañana a las 11:00", "corte", env.NEXT_PUBLIC_APP_URL]);
+    await deliverWhatsapp("recordatorio", to.data, ["Prueba", "mañana a las 11:00", "corte", env.NEXT_PUBLIC_APP_URL]);
     return success("Mensaje enviado. Fijate si llegó a ese celular.");
   } catch (error) {
     return failure(error instanceof Error ? error.message : "No se pudo mandar.");

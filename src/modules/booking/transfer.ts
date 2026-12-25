@@ -42,7 +42,7 @@ export async function reportTransfer(token: string): Promise<{ ok: true } | { ok
 }
 
 /** Minutos que se espera a la búsqueda automática antes de avisarle al barbero. */
-const UNSEEN_AFTER_MIN = 15;
+const UNSEEN_AFTER_MIN = 5;
 
 /** Cron: transferencias avisadas que siguen sin aparecer en la cuenta. Un solo mail por pago. */
 export async function notifyUnseenTransfers() {

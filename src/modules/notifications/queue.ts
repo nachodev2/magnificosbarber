@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 import { db, type Tx } from "@/lib/db";
 import { appointments, notifications, type notificationKind } from "@/lib/db/schema";
 import { deliverMail, MailDeliveryError } from "./provider";
-import { deliverWhatsappReminder } from "./whatsapp";
+import { deliverWhatsapp } from "./whatsapp";
 
 export type NotificationKind = (typeof notificationKind.enumValues)[number];
 
@@ -54,7 +54,7 @@ export async function enqueueMail(input: MailInput, executor: Tx | typeof db = d
   return row?.id ?? null;
 }
 
-/** Deja un recordatorio por WhatsApp en la cola. `params` completa la plantilla, en orden. */
+/** Deja un aviso por WhatsApp en la cola. `params` completa la plantilla, en orden. */
 export async function enqueueWhatsapp(input: Omit<MailInput, "subject"> & { params: string[] }): Promise<string | null> {
   if (!input.to) return null;
   const [row] = await db
@@ -97,7 +97,7 @@ export async function sendMail(input: MailInput): Promise<{ sent: boolean; skipp
       .onConflictDoNothing({ target: notifications.dedupeKey })
       .returning({ id: notifications.id, attempts: notifications.attempts });
     if (!row) return { sent: false, skipped: "duplicado" };
-    const sent = await attempt({ id: row.id, attempts: row.attempts, channel: "mail", templateParams: null, toAddress: input.to, subject: input.subject, body: input.body });
+    const sent = await attempt({ id: row.id, kind: input.kind, attempts: row.attempts, channel: "mail", templateParams: null, toAddress: input.to, subject: input.subject, body: input.body });
     return { sent };
   } catch (error) {
     console.error(`[mail] no se pudo registrar ${input.dedupeKey}`, error);
@@ -108,6 +108,7 @@ export async function sendMail(input: MailInput): Promise<{ sent: boolean; skipp
 /** Un intento de envío de una fila ya tomada. Actualiza el estado según el resultado. */
 async function attempt(row: {
   id: string;
+  kind: NotificationKind;
   attempts: number;
   channel: "mail" | "whatsapp";
   templateParams: string[] | null;
@@ -119,7 +120,7 @@ async function attempt(row: {
   try {
     const { providerId } =
       row.channel === "whatsapp"
-        ? await deliverWhatsappReminder(row.toAddress, row.templateParams ?? [])
+        ? await deliverWhatsapp(REMINDER_KINDS.includes(row.kind) ? "recordatorio" : "confirmado", row.toAddress, row.templateParams ?? [])
         : await deliverMail({ to: row.toAddress, subject: row.subject, text: row.body });
     await db
       .update(notifications)
