@@ -14,6 +14,14 @@ export const onCloudflare = () => globalThis.navigator?.userAgent === "Cloudflar
 /** Objeto único por request: sirve de clave para lo que no se puede compartir entre requests. */
 export const requestScope = (): object => getCloudflareContext().ctx;
 
+/**
+ * Conexión a la base por Hyperdrive, si el binding está configurado. Mantiene conexiones abiertas a Neon,
+ * así cada request se ahorra abrir la suya. Tiene que tener el caché de consultas apagado: si no, un
+ * horario recién reservado puede seguir apareciendo libre.
+ */
+export const hyperdriveUrl = (): string | undefined =>
+  (getCloudflareContext().env as { HYPERDRIVE?: { connectionString: string } }).HYPERDRIVE?.connectionString;
+
 export function fotosKV(): FotosKV {
   const { FOTOS } = getCloudflareContext().env as { FOTOS?: FotosKV };
   if (!FOTOS) throw new Error("Falta el binding FOTOS (Workers KV) en wrangler.jsonc.");

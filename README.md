@@ -314,7 +314,8 @@ Guía paso a paso del alta y del cambio de dominio: `guias/cloudflare.md` en los
 - **Variables:** las de `.env.example`, en el Worker → Settings → Variables and Secrets. El build solo necesita que
   existan `DATABASE_URL` y `BETTER_AUTH_SECRET`, con valores de relleno: no se conecta a la base.
 - **Base:** en Workers un request no puede usar la conexión de otro, por eso `src/lib/db` abre un pool por request.
-  Se sigue usando `db` como siempre, pero nunca en el cuerpo de un módulo (fuera de una función).
+  Con el binding `HYPERDRIVE` la conexión sale de Hyperdrive (con el caché de consultas **apagado**) y
+  `DATABASE_URL` queda de respaldo. Se sigue usando `db` como siempre, pero nunca en el cuerpo de un módulo (fuera de una función).
 - **Fotos:** namespace `FOTOS` de Workers KV. Lo crea solo el primer deploy.
 - **Cron:** cada 10 min, `scheduled()` llama a `/api/cron/tareas`. Sin `CRON_SECRET` queda apagado.
 - **Mail por SMTP:** solo con `smtps://` (puerto 465).
