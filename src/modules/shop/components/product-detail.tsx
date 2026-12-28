@@ -4,6 +4,7 @@ import { Check, Minus, Plus } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
 import { useRef, useState } from "react";
+import { ProductPhotoTransition } from "@/components/layout/page-transition";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { formatArs } from "@/lib/format";
@@ -53,7 +54,9 @@ export function ProductDetail({ product }: { product: Product }) {
 
   return (
     <div className="flex flex-col gap-6 sm:grid sm:grid-cols-2 sm:items-start sm:gap-10">
-      <Gallery name={product.name} images={product.images} />
+      <ProductPhotoTransition slug={product.slug}>
+        <Gallery name={product.name} images={product.images} />
+      </ProductPhotoTransition>
 
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-3">

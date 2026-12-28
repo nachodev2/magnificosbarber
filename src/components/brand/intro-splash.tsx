@@ -12,10 +12,11 @@ const BOTTOM = "188.5 -32 176 188"; // FICOS
 const SEEN_KEY = "mb-intro";
 
 /*
- * Corre antes de pintar la intro: si ya se vio en esta visita, la saca del medio sin animar.
- * Si no, la marca como vista para la próxima página.
+ * Corre antes de pintar: si todavía no se vio en esta visita, pone .mb-intro-playing en <html>, que
+ * prende la intro y la entrada del inicio, y la saca cuando terminó. Sin esa clase no se anima nada,
+ * así volver al inicio o recargar muestra la página quieta y completa desde el primer cuadro.
  */
-const skipScript = `try{if(sessionStorage.getItem("${SEEN_KEY}"))document.documentElement.classList.add("mb-intro-seen");else sessionStorage.setItem("${SEEN_KEY}","1")}catch(e){}`;
+const introScript = `try{if(!sessionStorage.getItem("${SEEN_KEY}")){sessionStorage.setItem("${SEEN_KEY}","1");var c=document.documentElement.classList;c.add("mb-intro-playing");setTimeout(function(){c.remove("mb-intro-playing")},2400)}}catch(e){}`;
 
 /**
  * Intro al abrir la página: MAGNÍ / FICOS (el logotipo cortado al medio) entran desde el corte,
@@ -26,7 +27,7 @@ const skipScript = `try{if(sessionStorage.getItem("${SEEN_KEY}"))document.docume
 export function IntroSplash() {
   return (
     <>
-      <script dangerouslySetInnerHTML={{ __html: skipScript }} />
+      <script dangerouslySetInnerHTML={{ __html: introScript }} />
       <div aria-hidden="true" data-theme="hueso" className="mb-intro">
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <span key={i} className="mb-intro-pass" style={{ "--i": i } as CSSProperties} />

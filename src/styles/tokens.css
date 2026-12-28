@@ -54,6 +54,14 @@
   --mb-backdrop: rgba(20, 4, 6, 0.6);
 }
 
+/* Color del bloque .mb-field, para pintar detrás de la barra del sistema (globals.css). */
+:root {
+  --mb-field-surface: #3b0f15;
+}
+[data-theme="bordo"] {
+  --mb-field-surface: #1f0609;
+}
+
 /* En oscuro el bloque va un paso más abajo que el fondo, para que se despegue. */
 [data-theme="bordo"] .mb-field {
   --mb-surface: #1f0609;

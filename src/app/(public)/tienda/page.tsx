@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { PageTransition, RevealTransition } from "@/components/layout/page-transition";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Catalog } from "@/modules/shop/components/catalog";
 import { SiteHeader } from "@/components/layout/site-header";
@@ -13,19 +14,23 @@ export const metadata: Metadata = {
 
 export default function TiendaPage() {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-8 px-4 pt-6 pb-8 sm:px-6 sm:pt-10">
-      <SiteHeader backHref="/" backLabel="Inicio" />
-      <div className="flex flex-col gap-3">
-        <p className="text-overline text-ink-muted">Tienda</p>
-        <h1 className="text-display-xl text-ink">Lo que usamos en el sillón</h1>
-        <p className="max-w-sm text-body text-ink-muted">
-          Pagás online y lo retirás en tu próximo turno, o lo coordinás con el barbero.
-        </p>
-      </div>
-      <Suspense fallback={<CatalogSkeleton />}>
-        <CatalogSection />
-      </Suspense>
-    </main>
+    <PageTransition>
+      <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-8 px-4 pt-6 pb-8 sm:px-6 sm:pt-10">
+        <SiteHeader backHref="/" backLabel="Inicio" />
+        <div className="flex flex-col gap-3">
+          <p className="text-overline text-ink-muted">Tienda</p>
+          <h1 className="text-display-xl text-ink">Lo que usamos en el sillón</h1>
+          <p className="max-w-sm text-body text-ink-muted">
+            Pagás online y lo retirás en tu próximo turno, o lo coordinás con el barbero.
+          </p>
+        </div>
+        <Suspense fallback={<CatalogSkeleton />}>
+          <RevealTransition>
+            <CatalogSection />
+          </RevealTransition>
+        </Suspense>
+      </main>
+    </PageTransition>
   );
 }
 

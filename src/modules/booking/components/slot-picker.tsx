@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { Skeleton } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { formatTime } from "@/lib/format";
-import { fadeUp, stagger, transition } from "@/lib/motion";
+import { ease, stagger, transition } from "@/lib/motion";
 import type { DayDTO } from "../actions";
 import { capitalize, dayParts, longDay } from "../display";
 
@@ -27,9 +27,10 @@ function toTeeth(slots: Slot[]) {
   return teeth;
 }
 
+/** Cada diente sale del lomo del peine. Se recorta en vez de estirarse, así los números no se deforman. */
 const tooth: Variants = {
-  hidden: { opacity: 0, x: -24 },
-  show: { opacity: 1, x: 0, transition: transition.enter },
+  hidden: { opacity: 0, x: -40 },
+  show: { opacity: 1, x: 0, transition: { duration: 0.32, ease: ease.out } },
 };
 
 /**
@@ -94,8 +95,9 @@ export function SlotPicker({
 
   return (
     <div className="flex flex-col gap-6">
-      <div
+      <motion.div
         ref={stripRef}
+        layoutScroll
         role="group"
         aria-label="Día"
         className="-mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-6 sm:scroll-px-6 sm:px-6"
@@ -139,11 +141,18 @@ export function SlotPicker({
             </button>
           );
         })}
-      </div>
+      </motion.div>
 
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence mode="popLayout" initial={false}>
         {current ? (
-          <motion.div key={current.date} variants={fadeUp} initial="hidden" animate="show" exit="exit" className="flex flex-col gap-6">
+          /* Al cambiar de día el peine queda quieto y vuelven a salir los dientes. */
+          <motion.div
+            key={current.date}
+            initial="hidden"
+            animate="show"
+            exit={{ opacity: 0, transition: { duration: 0 } }}
+            className="flex w-full flex-col gap-6"
+          >
             <h3 className="text-title text-ink">{capitalize(longDay(current.date))}</h3>
             {[
               { label: "Mañana", slots: morning },
@@ -155,9 +164,7 @@ export function SlotPicker({
                   <p className="text-label text-ink-muted">{group.label}</p>
                   <motion.div
                     variants={stagger(0.03)}
-                    initial="hidden"
-                    animate="show"
-                    className="-ml-4 flex flex-col gap-1.5 border-l-16 border-primary py-2 sm:ml-0"
+                    className="-ml-4 flex flex-col gap-1.5 overflow-x-clip border-l-16 border-primary py-2 sm:ml-0"
                   >
                     {toTeeth(group.slots).map((t) => (
                       <motion.div
@@ -176,10 +183,10 @@ export function SlotPicker({
                               onClick={() => onSlotChange(s.startsAt)}
                               className={cn(
                                 "relative h-12 min-w-0 flex-1 rounded-full text-body font-bold tracking-[-0.02em]",
-                                "transition-[transform,color,background-color] duration-[var(--mb-duration-fast)] ease-out-strong",
+                                "transition-[transform,color] duration-[var(--mb-duration-fast)] ease-out-strong",
                                 "active:scale-[0.95] active:duration-[var(--mb-duration-press)]",
                                 "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
-                                selected ? "text-on-primary" : "text-ink hover:bg-surface-sunken",
+                                selected ? "text-on-primary" : "text-ink hover:text-ink-muted",
                               )}
                             >
                               {selected ? (
@@ -187,10 +194,11 @@ export function SlotPicker({
                                   layoutId="booking-slot"
                                   transition={transition.snappy}
                                   aria-hidden="true"
-                                  className="absolute inset-0 rounded-full bg-primary"
+                                  style={{ borderRadius: 999 }}
+                                  className="absolute inset-0 bg-primary"
                                 />
                               ) : null}
-                              <time className="relative" dateTime={s.startsAt}>
+                              <time className="relative z-10" dateTime={s.startsAt}>
                                 {formatTime(new Date(s.startsAt))}
                               </time>
                             </button>

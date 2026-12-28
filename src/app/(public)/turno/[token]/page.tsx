@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { PageTransition, RevealTransition } from "@/components/layout/page-transition";
 import { SiteHeader } from "@/components/layout/site-header";
 import { Skeleton } from "@/components/ui";
 import { getSettings } from "@/lib/settings";
@@ -21,12 +22,16 @@ export const metadata: Metadata = {
 
 export default function TurnoPage({ params, searchParams }: PageProps<"/turno/[token]">) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-8 px-4 pt-6 pb-12 sm:px-6 sm:pt-10">
-      <SiteHeader backHref="/" backLabel="Inicio" />
-      <Suspense fallback={<TurnoSkeleton />}>
-        <TurnoLoader params={params} searchParams={searchParams} />
-      </Suspense>
-    </main>
+    <PageTransition>
+      <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-8 px-4 pt-6 pb-12 sm:px-6 sm:pt-10">
+        <SiteHeader backHref="/" backLabel="Inicio" />
+        <Suspense fallback={<TurnoSkeleton />}>
+          <RevealTransition>
+            <TurnoLoader params={params} searchParams={searchParams} />
+          </RevealTransition>
+        </Suspense>
+      </main>
+    </PageTransition>
   );
 }
 
