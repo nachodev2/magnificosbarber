@@ -28,6 +28,7 @@ export {
   autoConfirmActive,
   createTransferPayment,
   getTransferPayment,
+  markConfirmationSeen,
   markTransferReported,
   reconcileTransfers,
   rejectTransfer,

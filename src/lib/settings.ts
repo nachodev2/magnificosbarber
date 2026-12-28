@@ -62,6 +62,8 @@ export const settingsSchema = z.object({
   /** Token de Meta cifrado (lib/secret-box.ts). Nunca se manda al navegador. */
   whatsapp_token_enc: z.string().default(""),
   whatsapp_template: z.string().default("recordatorio_turno"),
+  /** Plantilla para avisar que el turno se confirmó, cuando el pago tardó en verificarse. */
+  whatsapp_confirm_template: z.string().default("turno_confirmado"),
   /** Dirección que se muestra en la confirmación. */
   business_address: z.string().default(""),
 });

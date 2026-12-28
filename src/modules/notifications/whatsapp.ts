@@ -4,7 +4,7 @@ import { getSettings } from "@/lib/settings";
 import { MailDeliveryError } from "./provider";
 
 /**
- * Recordatorios por WhatsApp con la Cloud API oficial de Meta. Los mensajes que inicia el negocio
+ * Avisos por WhatsApp con la Cloud API oficial de Meta. Los mensajes que inicia el negocio
  * solo pueden ser plantillas aprobadas, por eso se mandan parámetros y no texto libre.
  * https://developers.facebook.com/docs/whatsapp/cloud-api/guides/send-message-templates
  */
@@ -14,7 +14,7 @@ async function getConfig() {
   const s = await getSettings();
   const token = unseal(s.whatsapp_token_enc);
   if (!s.whatsapp_auto_enabled || !token || !s.whatsapp_phone_number_id) return null;
-  return { token, phoneNumberId: s.whatsapp_phone_number_id, template: s.whatsapp_template };
+  return { token, phoneNumberId: s.whatsapp_phone_number_id, templates: { recordatorio: s.whatsapp_template, confirmado: s.whatsapp_confirm_template } };
 }
 
 /** El admin prendió los recordatorios automáticos y cargó los datos de Meta (Ajustes). */
@@ -22,10 +22,12 @@ export async function whatsappConfigured() {
   return (await getConfig()) !== null;
 }
 
-/** Parámetros de la plantilla: nombre, cuándo, servicio y link del turno. */
-export async function deliverWhatsappReminder(phone: string, params: string[]): Promise<{ providerId: string | null }> {
+export type WhatsappTemplate = "recordatorio" | "confirmado";
+
+/** Parámetros de las plantillas: nombre, cuándo, servicio y link del turno. */
+export async function deliverWhatsapp(template: WhatsappTemplate, phone: string, params: string[]): Promise<{ providerId: string | null }> {
   const config = await getConfig();
-  if (!config) throw new MailDeliveryError("WhatsApp: los recordatorios automáticos están apagados", true);
+  if (!config) throw new MailDeliveryError("WhatsApp: los mensajes automáticos están apagados", true);
   let res: Response;
   try {
     res = await fetch(`${API}/${config.phoneNumberId}/messages`, {
@@ -36,7 +38,7 @@ export async function deliverWhatsappReminder(phone: string, params: string[]): 
         to: phone.replace(/\D/g, ""),
         type: "template",
         template: {
-          name: config.template,
+          name: config.templates[template],
           language: { code: "es_AR" },
           components: [{ type: "body", parameters: params.map((text) => ({ type: "text", text })) }],
         },

@@ -201,6 +201,8 @@ si hay uno con ese monto exacto y posterior al pedido. Corre mientras el cliente
 
 - El alias de Ajustes tiene que ser el de **la misma cuenta** que el token. Con otro banco no hay forma de consultarlo.
 - "Ya transferí" **no confirma nada**: solo guarda el horario más tiempo (`transfer_review_hours`).
+- Al minuto sin encontrar el pago, el cliente ve por qué puede ser y que le van a avisar por WhatsApp. Se sigue buscando.
+  El aviso sale solo por mail o WhatsApp si se puede; si no, la Agenda le muestra al barbero un botón "Avisarle".
 - Lo que no coincide (monto redondeado, otra cuenta) queda en la Agenda, en "Transferencias para revisar".
 - Si la plata llega con el horario ya ocupado, no se pisa a nadie: se avisa en ese mismo lugar.
 
@@ -212,6 +214,10 @@ cifrado con una llave derivada de `BETTER_AUTH_SECRET`: si se cambia, hay que vo
 categoría Utilidad, en español (Argentina), con este texto:
 
 > Hola {{1}}, te esperamos {{2}} para tu {{3}} en Magníficos Barber. Si no podés venir, reprogramalo acá: {{4}}
+
+Hay otra, `turno_confirmado`, para cuando el pago tardó en verificarse. Mismos datos y categoría:
+
+> Hola {{1}}, tu turno quedó confirmado para el {{2}}: {{3}} en Magníficos Barber. Podés verlo o reprogramarlo acá: {{4}}
 
 ### Recargo de Mercado Pago
 

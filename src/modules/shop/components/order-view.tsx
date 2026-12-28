@@ -52,7 +52,7 @@ export function OrderView({
           : order.status === "cancelado"
             ? "Pedido cancelado"
             : byTransfer
-              ? transfer.reported
+              ? transfer.reportedAt
                 ? "Esperando tu transferencia"
                 : "Transferí para confirmar"
               : returnState === "error"
@@ -117,6 +117,7 @@ export function OrderView({
 
         {byTransfer ? (
           <TransferPanel
+            what="pedido"
             data={transfer}
             whatsappUrl={whatsappUrl}
             report={reportOrderTransfer.bind(null, order.id)}

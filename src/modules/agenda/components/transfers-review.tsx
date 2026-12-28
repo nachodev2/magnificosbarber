@@ -13,10 +13,20 @@ import { confirmTransfer, declineTransfer, resolveLateTransfer } from "../transf
 import type { TransferToReview } from "../transfers";
 import { useRowAction } from "./use-action";
 
+function message(t: TransferToReview) {
+  const name = t.customerName?.split(" ")[0];
+  const hello = `Hola${name ? ` ${name}` : ""}!`;
+  if (t.kind === "tarde") return `${hello} Nos llegó tu transferencia, pero ese horario ya se había liberado. ¿Te busco otro?`;
+  if (!t.startsAt) return `${hello} Verificamos tu pago y tu pedido quedó confirmado: ${t.url}`;
+  const at = new Date(t.startsAt);
+  return `${hello} Verificamos tu pago y tu turno quedó confirmado para el ${formatDay(at).replace(",", "")} a las ${formatTime(at)}. Acá lo ves o lo reprogramás: ${t.url}`;
+}
+
 /** Transferencias que el sistema no pudo resolver solo. Si no hay ninguna, no ocupa lugar. */
 export function TransfersReview({ items }: { items: TransferToReview[] }) {
   const { run, pendingKey, notice, clearNotice } = useRowAction();
   const [rejecting, setRejecting] = useState<TransferToReview | null>(null);
+  const pending = items.some((t) => t.kind !== "avisar");
   const [last, setLast] = useState(rejecting);
   if (rejecting && rejecting !== last) setLast(rejecting);
 
@@ -26,9 +36,13 @@ export function TransfersReview({ items }: { items: TransferToReview[] }) {
         <section aria-labelledby="transferencias" className="mb-8 rounded-lg border border-line-strong bg-surface-raised">
           <header className="flex flex-col gap-1 border-b border-line p-4 sm:px-6">
             <h2 id="transferencias" className="text-title text-ink">
-              Transferencias para revisar
+              {pending ? "Transferencias para revisar" : "Avisá que ya están confirmados"}
             </h2>
-            <p className="text-caption text-ink-muted">Fijate en tu cuenta si llegaron. Hasta que confirmes, el turno no queda agendado.</p>
+            <p className="text-caption text-ink-muted">
+              {pending
+                ? "Fijate en tu cuenta si llegaron. Hasta que confirmes, el turno no queda agendado."
+                : "El pago tardó en verificarse y quedamos en avisarles."}
+            </p>
           </header>
           <ul className="divide-y divide-line">
             <AnimatePresence initial={false}>
@@ -53,6 +67,7 @@ export function TransfersReview({ items }: { items: TransferToReview[] }) {
                         : "Pedido de la tienda"}
                       {t.kind === "revisar" && t.reportedAt ? ` · Avisó a las ${formatTime(new Date(t.reportedAt))}` : ""}
                     </p>
+                    {t.kind === "avisar" ? <p className="text-label text-ink">Pago confirmado. Falta avisarle.</p> : null}
                     {t.kind === "tarde" ? (
                       <p className="text-label text-danger">La plata llegó, pero el horario ya se había liberado. Acordá otro o devolvésela.</p>
                     ) : null}
@@ -85,16 +100,17 @@ export function TransfersReview({ items }: { items: TransferToReview[] }) {
                         loading={pendingKey === `${t.id}:resuelto`}
                         disabled={pendingKey !== null}
                       >
-                        Ya lo resolví
+                        {t.kind === "avisar" ? "Ya sabe" : "Ya lo resolví"}
                       </Button>
                       <a
-                        href={whatsappLink(t.customerPhone, "Hola! Nos llegó tu transferencia, pero ese horario ya se había liberado. ¿Te busco otro?") ?? undefined}
+                        href={whatsappLink(t.customerPhone, message(t)) ?? undefined}
+                        onClick={() => t.kind === "avisar" && run(`${t.id}:resuelto`, () => resolveLateTransfer(t.id))}
                         target="_blank"
                         rel="noreferrer"
                         className={buttonClasses({ variant: "secondary" })}
                       >
                         <MessageCircle aria-hidden="true" className="size-5" />
-                        Escribirle
+                        {t.kind === "avisar" ? "Avisarle" : "Escribirle"}
                       </a>
                       </>
                     )}

@@ -83,11 +83,11 @@ export async function declineTransfer(paymentId: string): Promise<ActionState> {
   return success(rejected?.orderId ? "Listo, los productos volvieron al stock." : "Listo, el horario quedó libre.");
 }
 
-/** La plata llegó tarde y el admin ya lo arregló con el cliente: la saca de la lista. */
+/** El admin ya arregló un pago tardío o ya le avisó al cliente: la saca de la lista. */
 export async function resolveLateTransfer(paymentId: string): Promise<ActionState> {
   const ctx = await guard(paymentId);
   if (!ctx) return failure(NOT_FOUND);
   await db.insert(auditLog).values({ actorId: ctx.userId, action: "resolver_transferencia", entity: "payment", entityId: ctx.payment.id });
   revalidate();
-  return success("Listo, la sacamos de la lista.");
+  return success();
 }
