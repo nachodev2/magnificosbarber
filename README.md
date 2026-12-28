@@ -305,6 +305,19 @@ volver al inicio o recargar no la repite.
 `viewportFit: "cover"` más el fondo de `<html>` (`globals.css`): si la pantalla termina en un bloque bordó, el
 bordó sigue hasta el borde. Una pantalla nueva que termine en `.mb-field` tiene que sumarse a ese selector.
 
+### La web en la compu
+
+En una ventana de 1024 × 600 o más, con mouse, las páginas públicas se ven adentro de un iPhone 18 Pro Max con la
+barbería de fondo (`src/components/stage/`, `src/lib/stage.ts`). El teléfono es un `<iframe>` de la misma página: es la
+web real, con sus medidas de celular. El panel y los celulares no cambian, y el celular no baja nada de la escena.
+
+- **Fotos del local:** van en `public/barberia/` (webp, 1200 px como máximo) y se suman en `LEFT` / `RIGHT` de
+  `shop-wall.tsx`, cambiando `art` por `photo`.
+- La barra de direcciones y el título siguen a la página del teléfono (`device-bridge.tsx`).
+- Para salir a otro sitio (Mercado Pago), siempre `leaveTo()`: el checkout no se puede mostrar en un iframe.
+- Colores de la escena: `--mb-shop-*` y `--mb-device-*` en `tokens.css`; los de los dibujos, `.mb-look-*` en `globals.css`.
+- Conocido: si se recarga la página en la compu, el "atrás" del navegador no vuelve a las pantallas de antes de recargar.
+
 ### Teclado del celu
 
 - Android: `interactiveWidget: "resizes-content"` en el viewport (`app/layout.tsx`): el teclado achica la
