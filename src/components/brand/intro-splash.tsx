@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { WordmarkPaths } from "./_paths/wordmark";
 
 /*
@@ -18,8 +19,8 @@ const skipScript = `try{if(sessionStorage.getItem("${SEEN_KEY}"))document.docume
 
 /**
  * Intro al abrir la página: MAGNÍ / FICOS (el logotipo cortado al medio) entran desde el corte,
- * se quedan un instante y la cámara hace zoom hacia la pantalla mientras el fondo bordó se funde
- * y aparece el home. ~1,4 s en total, solo CSS (anda antes de que cargue el JS), solo transform
+ * se quedan un instante y seis pasadas de máquina levantan el fondo bordó
+ * hasta que aparece la página. ~1,5 s en total, solo CSS (anda antes de que cargue el JS), solo transform
  * y opacity. Con "reducir movimiento" es un fundido corto. Estilos: .mb-intro en globals.css.
  */
 export function IntroSplash() {
@@ -27,6 +28,9 @@ export function IntroSplash() {
     <>
       <script dangerouslySetInnerHTML={{ __html: skipScript }} />
       <div aria-hidden="true" data-theme="hueso" className="mb-intro">
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <span key={i} className="mb-intro-pass" style={{ "--i": i } as CSSProperties} />
+        ))}
         <div className="mb-intro-logo">
           <span className="mb-intro-line">
             <svg viewBox={TOP} className="mb-intro-half mb-intro-top" fill="currentColor">

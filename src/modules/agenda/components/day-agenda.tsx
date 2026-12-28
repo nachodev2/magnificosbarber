@@ -209,7 +209,7 @@ function AppointmentRow({
       exit="exit"
       transition={transition.snappy}
       className={cn(
-        "grid grid-cols-[4rem_1fr] gap-x-4 gap-y-3 rounded-lg border p-4 sm:grid-cols-[5rem_1fr_auto] sm:items-center sm:p-6",
+        "grid grid-cols-[5rem_1fr] gap-x-4 gap-y-3 rounded-lg border p-4 sm:grid-cols-[5rem_1fr_auto] sm:items-center sm:p-6",
         "transition-colors duration-[var(--mb-duration-base)] ease-out-strong",
         running ? "border-primary bg-primary text-on-primary" : "border-line bg-surface-raised text-ink",
         closed && "opacity-60",
@@ -278,7 +278,7 @@ function AppointmentRow({
           <>
             <div className="mr-auto flex flex-col sm:mr-2 sm:items-end">
               <span className="text-overline text-on-primary/70">En curso</span>
-              <span className="text-display-m leading-none" data-numeric aria-live="off">
+              <span className="text-display-m leading-none" data-timer aria-live="off">
                 <Elapsed since={item.startedAt} />
               </span>
             </div>

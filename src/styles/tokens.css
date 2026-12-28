@@ -5,10 +5,15 @@
  *
  * Temas: "hueso" (claro) y "bordo" (oscuro, paleta invertida). Los elige el script de
  * src/lib/theme.ts en <html>: automático según el celu o lo que el cliente eligió.
+ *
+ * Bloques que cambian de paleta adentro de la página (todo lo de adentro se adapta solo):
+ *   .mb-field   bloque bordó con letra hueso, en los dos temas: la capa del inicio, la barra de reserva
+ *   .mb-picked  opción elegida: la paleta del otro tema
  */
 
 :root,
-[data-theme="hueso"] {
+[data-theme="hueso"],
+[data-theme="bordo"] .mb-picked {
   color-scheme: light;
   --mb-surface: #efe9e1;
   --mb-surface-raised: #f7f3ee;
@@ -28,7 +33,9 @@
 }
 
 /* Oscuro: la paleta invertida. Fondo bordó de la marca, texto y acción principal en hueso. */
-[data-theme="bordo"] {
+[data-theme="bordo"],
+[data-theme="hueso"] .mb-picked,
+.mb-field {
   color-scheme: dark;
   --mb-surface: #3b0f15;
   --mb-surface-raised: #4a1820;
@@ -45,6 +52,12 @@
   --mb-focus: #efe9e1;
   --mb-shadow-raise: 0 0 0 1px rgba(239, 233, 225, 0.06), 0 8px 24px rgba(20, 4, 6, 0.45);
   --mb-backdrop: rgba(20, 4, 6, 0.6);
+}
+
+/* En oscuro el bloque va un paso más abajo que el fondo, para que se despegue. */
+[data-theme="bordo"] .mb-field {
+  --mb-surface: #1f0609;
+  --mb-surface-raised: #3b0f15;
 }
 
 :root {

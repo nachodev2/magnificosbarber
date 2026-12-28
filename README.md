@@ -249,13 +249,19 @@ ejemplo `middleware.ts` ahora es `proxy.ts`).
 
 ## Diseño e interacción
 
-La identidad (bordó `#3B0F15`, hueso `#EFE9E1`, negro `#141414`, carmín solo para errores; Big Shoulders
-para títulos y Archivo para UI) **todavía no está aprobada por el cliente**. Por eso:
+La identidad (bordó `#3B0F15`, hueso `#EFE9E1`, negro `#141414`, carmín solo para errores; Schibsted
+Grotesk para toda la app) **todavía no está aprobada por el cliente**. Por eso:
 
 - Colores solo desde tokens (`bg-primary`, `text-ink-muted`, `border-line-strong`…). Cero hex en componentes.
   Si la identidad cambia, se cambia `src/styles/tokens.css` y nada más.
-- Tipografía con la escala del design system: `text-display-xl|l|m` (mayúsculas), `text-title`, `text-body`,
+- Tipografía con la escala del design system: `text-display-xl|l|m` (minúscula, 800), `text-lead`, `text-title`, `text-body`,
   `text-label`, `text-caption`, `text-overline`. Mínimo 16 px en texto corrido en móvil.
+  La tarjeta de cortes mantiene sus letras de siempre: `font-card` (Archivo) y `font-card-display` (Big Shoulders).
+- **El degradé** es la idea de la app: la figura del inicio (`degrade-figure.tsx` + `public/brand/degrade.svg`), los
+  horarios como un peine donde cada diente es una hora (`slot-picker.tsx`) y las opciones como dientes que salen del
+  borde (`choice-row.tsx`). Bloques y botones van con corte recto; lo elegible, redondo de un lado.
+- Bloques que cambian de paleta: `.mb-field` (bloque bordó en los dos temas) y `.mb-picked` (opción elegida). Lo de
+  adentro usa los tokens de siempre y se adapta solo.
 - Espaciado en la escala de 4/8 px de Tailwind (`p-4` = 16 px). Tarjetas `p-4 sm:p-6`.
 - **Movimiento (Emil Kowalski):** nada lineal; entradas de 150–300 ms con `ease-out-strong`; salidas más
   cortas; solo `transform` y `opacity`; springs (`transition.snappy`) para selecciones. Presets en
@@ -281,7 +287,7 @@ Logos en `public/brand/`.
 ### Intro
 
 `src/components/brand/intro-splash.tsx` (estilos `.mb-intro` en `globals.css`): MAGNÍ / FICOS entran desde el
-corte, zoom hacia la pantalla y fundido al home. Solo CSS, ~1,4 s, una vez por visita (`sessionStorage`), solo en
+corte y seis pasadas de máquina levantan el bordó hasta mostrar la página. Solo CSS, ~1,5 s, una vez por visita (`sessionStorage`), solo en
 páginas públicas. Con "reducir movimiento" es un fundido corto.
 
 ### Teclado del celu

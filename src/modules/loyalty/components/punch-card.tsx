@@ -83,7 +83,7 @@ export function PunchCard({
           style={reduce ? undefined : { rotateX, rotateY }}
           className={cn(
             "relative isolate flex aspect-[1.586] w-full touch-pan-y flex-col justify-between overflow-hidden",
-            "rounded-[14px] bg-primary p-[5.5%] text-on-primary shadow-raise select-none",
+            "rounded-[14px] bg-primary font-card tabular-nums p-[5.5%] text-on-primary shadow-raise select-none",
           )}
         >
           {/* Textura: el logotipo gigante, apenas marcado, como el relieve de una tarjeta. */}
@@ -130,7 +130,7 @@ export function PunchCard({
 
           <div aria-hidden="true" className="flex items-end justify-between gap-4">
             <div className="flex min-w-0 flex-col gap-1">
-              <p className="font-display text-[clamp(1.05rem,4.6vw,1.35rem)] leading-none font-bold tracking-[0.18em]" data-numeric>
+              <p className="font-card-display text-[clamp(1.05rem,4.6vw,1.35rem)] leading-none font-bold tracking-[0.18em]" data-numeric>
                 Nº {number}
               </p>
               <p className="truncate text-[0.8125rem] leading-tight font-semibold tracking-[0.08em] uppercase">
@@ -140,7 +140,7 @@ export function PunchCard({
                 Desde {since} · Cel ··{holder.phoneLast4}
               </p>
             </div>
-            <p className="shrink-0 font-display text-[clamp(1.75rem,8vw,2.25rem)] leading-none font-extrabold" data-numeric>
+            <p className="shrink-0 font-card-display text-[clamp(1.75rem,8vw,2.25rem)] leading-none font-extrabold" data-numeric>
               {stamps}
               <span className="opacity-50">/{total}</span>
             </p>
@@ -199,7 +199,7 @@ function RewardSlot({
         ready ? "bg-on-primary text-primary" : "border border-on-primary/50 text-on-primary/85",
       )}
     >
-      <span className="font-display text-[0.8125rem] font-extrabold">
+      <span className="font-card-display text-[0.8125rem] font-extrabold">
         {program.reward === "descuento" ? `−${program.discountPercent}%` : `${position}º`}
       </span>
     </motion.div>

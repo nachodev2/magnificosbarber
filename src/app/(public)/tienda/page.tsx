@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Catalog } from "@/modules/shop/components/catalog";
-import { ShopHeader } from "@/modules/shop/components/shop-header";
+import { SiteHeader } from "@/components/layout/site-header";
 import { getCatalog } from "@/modules/shop/queries";
 
 export const metadata: Metadata = {
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function TiendaPage() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-8 px-4 pt-6 pb-8 sm:px-6 sm:pt-10">
-      <ShopHeader backHref="/" backLabel="Inicio" />
+      <SiteHeader backHref="/" backLabel="Inicio" />
       <div className="flex flex-col gap-3">
         <p className="text-overline text-ink-muted">Tienda</p>
         <h1 className="text-display-xl text-ink">Lo que usamos en el sillón</h1>

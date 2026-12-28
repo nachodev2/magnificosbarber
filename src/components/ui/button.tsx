@@ -3,7 +3,7 @@ import { cn } from "@/lib/cn";
 import { Spinner } from "./spinner";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
-export type ButtonSize = "sm" | "md" | "lg";
+export type ButtonSize = "sm" | "md" | "lg" | "xl";
 
 const base =
   "relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-md text-label " +
@@ -25,7 +25,9 @@ const variants: Record<ButtonVariant, string> = {
 const sizes: Record<ButtonSize, string> = {
   sm: "h-9 px-3 after:absolute after:-inset-1 after:content-['']",
   md: "h-11 px-4",
-  lg: "h-13 px-6 text-body font-semibold",
+  lg: "h-14 px-6 text-[1.0625rem] font-bold tracking-[-0.015em]",
+  /** La acción principal del inicio. */
+  xl: "h-16 px-5 text-[1.3125rem] font-extrabold tracking-[-0.025em]",
 };
 
 /** Clases de botón para usar en <Link> u otros elementos. */

@@ -18,13 +18,13 @@ export const metadata: Metadata = {
 
 export default function ReservarPage() {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-6 px-4 pt-6 sm:px-6 sm:pt-10">
+    <main className="relative mx-auto flex min-h-dvh w-full max-w-xl flex-col px-4 pt-6 sm:px-6 sm:pt-10">
       <Link
         href="/"
         aria-label="Magníficos Barber, ir al inicio"
-        className="w-fit rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
+        className="absolute top-6 right-4 rounded-md sm:top-10 sm:right-6 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
       >
-        <Logo variant="wordmark" title="" className="h-5 w-auto text-primary" />
+        <Logo variant="wordmark" title="" className="h-auto w-24 text-primary" />
       </Link>
       <Suspense fallback={<BookingSkeleton />}>
         <BookingLoader />
