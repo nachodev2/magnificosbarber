@@ -2,6 +2,7 @@ import { LogOut } from "lucide-react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { PageTransition, RevealTransition } from "@/components/layout/page-transition";
 import { SiteHeader } from "@/components/layout/site-header";
 import { Button } from "@/components/ui/button";
 import { getLoyaltyCard, getLoyaltyProgram, programSummary, type LoyaltyProgram } from "@/modules/loyalty";
@@ -17,12 +18,16 @@ export const metadata: Metadata = {
 
 export default function TarjetaPage() {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-4 pt-6 pb-12 sm:px-6 sm:pt-10">
-      <SiteHeader backHref="/" backLabel="Inicio" />
-      <Suspense fallback={<LoyaltyCardSkeleton />}>
-        <TarjetaContent />
-      </Suspense>
-    </main>
+    <PageTransition>
+      <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-4 pt-6 pb-12 sm:px-6 sm:pt-10">
+        <SiteHeader backHref="/" backLabel="Inicio" />
+        <Suspense fallback={<LoyaltyCardSkeleton />}>
+          <RevealTransition>
+            <TarjetaContent />
+          </RevealTransition>
+        </Suspense>
+      </main>
+    </PageTransition>
   );
 }
 

@@ -3,7 +3,7 @@
 import { ArrowLeft, Gift, Minus, Plus } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, type CSSProperties, useRef, useState, useTransition, type ReactNode } from "react";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { formatArs, formatDuration, formatTime } from "@/lib/format";
@@ -80,7 +80,6 @@ export function BookingFlow({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, startSubmit] = useTransition();
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
 
   const service = services.find((s) => s.id === serviceId) ?? null;
@@ -148,14 +147,15 @@ export function BookingFlow({
   const goNext = () => go(steps[index + 1]);
   const goBack = () => (index > 0 ? go(steps[index - 1], -1) : router.push("/"));
 
-  // Foco al título de cada paso: los lectores de pantalla anuncian dónde estás.
-  useEffect(() => {
+  // Al cambiar de paso se vuelve arriba antes de pintar (sin scroll animado, que se peleaba con la
+  // transición) y el foco va al título nuevo: los lectores de pantalla anuncian dónde estás.
+  useLayoutEffect(() => {
     if (firstRender.current) {
       firstRender.current = false;
       return;
     }
-    headingRef.current?.focus({ preventScroll: true });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "instant" });
+    document.getElementById(`paso-${step}`)?.focus({ preventScroll: true });
   }, [step]);
 
   // Trae los horarios del servicio y barbero elegidos. Solo vale la última respuesta.
@@ -215,7 +215,7 @@ export function BookingFlow({
   }
 
   return (
-    <div className="flex flex-col gap-8 pb-56">
+    <div className="relative flex flex-col gap-8 pb-56">
       {/* Progreso: un tramo por paso, que se llena con transform. El logo lo pone la página, a la derecha. */}
       <div className="flex flex-col gap-5">
         <button
@@ -246,27 +246,29 @@ export function BookingFlow({
         </div>
       </div>
 
-      <AnimatePresence mode="wait" initial={false} custom={direction}>
+      {/* popLayout: el paso que se va y el que llega se cruzan, sin pantalla vacía en el medio. */}
+      <AnimatePresence mode="popLayout" initial={false} custom={direction}>
         <motion.section
           key={step}
           custom={direction}
           variants={{
-            hidden: (dir: number) => ({ opacity: 0, x: dir * 16 }),
-            show: { opacity: 1, x: 0, transition: transition.enter },
-            exit: (dir: number) => ({ opacity: 0, x: dir * -8, transition: transition.exit }),
+            hidden: (dir: number) => ({ opacity: 0, x: dir * 40 }),
+            show: { opacity: 1, x: 0, transition: { duration: 0.3, ease: ease.out, delay: 0.06 } },
+            exit: (dir: number) => ({ opacity: 0, x: dir * -40, transition: transition.exit }),
           }}
           initial="hidden"
           animate="show"
           exit="exit"
-          className="flex flex-col gap-6"
-          aria-labelledby="booking-step-title"
+          className="flex w-full flex-col gap-6"
+          style={{ "--mb-step-dir": direction } as CSSProperties}
+          aria-labelledby={`paso-${step}`}
         >
-          <h1 id="booking-step-title" ref={headingRef} tabIndex={-1} className="text-display-l text-ink outline-none">
+          <h1 id={`paso-${step}`} tabIndex={-1} className="text-display-l text-ink outline-none">
             {TITLES[step]}
           </h1>
 
           {step === "servicio" ? (
-            <div className="flex flex-col gap-3">
+            <div className="mb-choices flex flex-col gap-3">
               {services.length === 0 ? (
                 <p className="text-body text-ink-muted">Todavía no hay servicios para reservar online.</p>
               ) : (
@@ -312,7 +314,7 @@ export function BookingFlow({
           ) : null}
 
           {step === "barbero" ? (
-            <div className="flex flex-col gap-3">
+            <div className="mb-choices flex flex-col gap-3">
               <ChoiceRow
                 selected={barberChoice === ANY}
                 onSelect={() => {
@@ -346,7 +348,7 @@ export function BookingFlow({
           ) : null}
 
           {step === "personas" ? (
-            <div className="flex flex-col gap-3">
+            <div className="mb-choices flex flex-col gap-3">
               <ChoiceRow
                 selected={people === 1}
                 onSelect={() => {
@@ -584,7 +586,13 @@ export function BookingFlow({
             <div className="mx-auto flex w-full max-w-xl flex-col gap-3 px-4 pt-4 pb-bottom-safe sm:px-6">
               {step === "horario" && slot ? (
                 <>
-                  <p className="text-body text-ink" aria-live="polite">
+                  <motion.p
+                    key={slot}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0, transition: transition.enter }}
+                    className="text-body text-ink"
+                    aria-live="polite"
+                  >
                     {assignedBarber && (!multiBarber || barberChoice !== ANY) ? (
                       <>
                         <span className="font-semibold">{assignedBarber.name}</span> te va a atender {whenText(slot)}.
@@ -597,7 +605,7 @@ export function BookingFlow({
                         Horarios para los {turns.length}: {turns.map((t) => formatTime(new Date(t))).join(", ")}.
                       </span>
                     ) : null}
-                  </p>
+                  </motion.p>
                   <Button block size="lg" onClick={goNext}>
                     Seguir
                   </Button>

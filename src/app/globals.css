@@ -39,6 +39,14 @@
   html {
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
+    background: var(--mb-surface);
+  }
+  /*
+   * El fondo de <html> es lo que pinta el celu detrás de su barra de abajo. Si la pantalla termina
+   * en un bloque bordó (la capa del inicio, la barra de reserva), sigue en bordó hasta el borde.
+   */
+  html:has(.mb-home, .mb-bottom-bar.mb-field) {
+    background: var(--mb-field-surface);
   }
 
   /*
@@ -54,6 +62,8 @@
 
   body {
     padding-bottom: var(--mb-host-badge);
+    /* Con el celu acostado, que el notch no tape el contenido. */
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
     background: var(--mb-surface);
     color: var(--mb-ink);
     font-family: var(--font-sans);
@@ -189,7 +199,7 @@
     pointer-events: none;
     animation: mb-intro-end 1ms linear 1500ms both;
   }
-  .mb-intro-seen .mb-intro {
+  html:not(.mb-intro-playing) .mb-intro {
     display: none;
   }
   .mb-intro-pass {
@@ -280,22 +290,179 @@
   }
 }
 
-/* Inicio: la figura sube una sola vez, detrás de la intro. */
+/* Opciones de un paso (servicio, cuánta gente): llegan una atrás de otra, del lado al que avanzás. */
 @layer components {
-  .mb-hero-figure {
-    animation: mb-hero-rise 600ms var(--mb-ease-out) both;
+  .mb-choices > * {
+    animation: mb-choice-in 360ms var(--mb-ease-out) backwards;
   }
-  html:not(.mb-intro-seen) .mb-hero-figure {
-    animation-delay: 1050ms;
+  .mb-choices > :nth-child(2) {
+    animation-delay: 45ms;
+  }
+  .mb-choices > :nth-child(3) {
+    animation-delay: 90ms;
+  }
+  .mb-choices > :nth-child(n + 4) {
+    animation-delay: 135ms;
+  }
+  @keyframes mb-choice-in {
+    from {
+      opacity: 0;
+      transform: translateX(calc(var(--mb-step-dir, 1) * 32px));
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-choices > * {
+      animation: none;
+    }
+  }
+}
+
+/*
+ * Entrada del inicio, solo cuando corre la intro (.mb-intro-playing): sube la figura, suben las dos
+ * líneas del título desde su renglón y la máquina corta el degradé (tiras .mb-pass).
+ */
+@layer components {
+  .mb-hero-line {
+    display: block;
+    overflow: hidden;
+    /* Lugar para que el corte no se coma los bajos de la letra. */
+    padding-bottom: 0.12em;
+    margin-bottom: -0.12em;
+  }
+  .mb-hero-line > span {
+    display: block;
+  }
+  /* En reposo las tiras quedan escondidas atrás del pelo de arriba. */
+  .mb-pass {
+    transform: translateY(-190px);
+  }
+  .mb-intro-playing .mb-hero-figure {
+    animation: mb-hero-rise 600ms var(--mb-ease-out) 1050ms backwards;
+  }
+  .mb-intro-playing .mb-hero-line > span {
+    animation: mb-hero-line 520ms var(--mb-ease-out) 1050ms backwards;
+  }
+  .mb-intro-playing .mb-hero-line + .mb-hero-line > span {
+    animation-delay: 1120ms;
+  }
+  .mb-intro-playing .mb-pass {
+    animation: mb-hero-pass 620ms var(--mb-ease-in-out) backwards;
   }
   @keyframes mb-hero-rise {
     from {
       transform: translateY(32px);
     }
   }
+  @keyframes mb-hero-line {
+    from {
+      transform: translateY(105%);
+    }
+  }
+  @keyframes mb-hero-pass {
+    from {
+      transform: translateY(0);
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
-    .mb-hero-figure {
+    .mb-intro-playing :is(.mb-hero-figure, .mb-hero-line > span, .mb-pass) {
       animation: none;
     }
+  }
+}
+
+/*
+ * Transiciones entre pantallas (src/components/layout/page-transition.tsx) y de tema
+ * (src/lib/theme.ts). Van fuera de las capas: los pseudo-elementos cuelgan de <html>.
+ */
+::view-transition {
+  /* Que se pueda tocar mientras anima. */
+  pointer-events: none;
+}
+html:not(.mb-theme-changing) .mb-home-title {
+  view-transition-name: mb-home-title;
+}
+html:not(.mb-theme-changing) .mb-home-cape {
+  view-transition-name: mb-home-cape;
+}
+::view-transition-old(.mb-page-out),
+::view-transition-old(mb-home-title) {
+  animation: mb-vt-out 140ms var(--mb-ease-out) both;
+}
+::view-transition-new(.mb-page-in),
+::view-transition-new(mb-home-title) {
+  animation: mb-vt-rise 320ms var(--mb-ease-out) 90ms both;
+}
+::view-transition-new(.mb-reveal) {
+  animation: mb-vt-rise 280ms var(--mb-ease-out) both;
+}
+/* La capa va por encima de la pantalla que llega o se va, y el logo por encima de la capa. */
+::view-transition-group(mb-home-cape) {
+  z-index: 1;
+}
+::view-transition-old(mb-home-cape) {
+  animation: mb-vt-cape-out 380ms cubic-bezier(0.5, 0, 0.75, 0.4) both;
+}
+::view-transition-new(mb-home-cape) {
+  animation: mb-vt-cape 460ms var(--mb-ease-drawer) both;
+}
+::view-transition-group(.mb-logo) {
+  z-index: 2;
+  animation-duration: 420ms;
+  animation-timing-function: var(--mb-ease-drawer);
+}
+::view-transition-group(.mb-photo) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--mb-ease-drawer);
+}
+/* La foto cambia de proporción (4:5 a cuadrada): se recorta en vez de estirarse. */
+::view-transition-image-pair(.mb-photo) {
+  overflow: clip;
+  border-radius: var(--radius-lg);
+}
+::view-transition-old(.mb-photo),
+::view-transition-new(.mb-photo) {
+  height: 100%;
+  object-fit: cover;
+}
+@keyframes mb-vt-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes mb-vt-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes mb-vt-cape-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes mb-vt-cape {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+/* Cambio de tema: el tema nuevo se abre en círculo desde el botón. El recorte lo anima theme.ts. */
+.mb-theme-changing::view-transition-old(root),
+.mb-theme-changing::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+.mb-theme-changing *,
+.mb-theme-changing *::before,
+.mb-theme-changing *::after {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
   }
 }
