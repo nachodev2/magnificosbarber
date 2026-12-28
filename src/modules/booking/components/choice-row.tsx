@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 /**
- * Fila elegible (servicio, barbero, corte gratis). Es un botón real con aria-pressed:
+ * Fila elegible (servicio, barbero, corte gratis): un diente del peine que sale del borde de la
+ * pantalla. La elegida se invierte a bordó (.mb-picked). Es un botón real con aria-pressed:
  * se navega con teclado y el estado no depende solo del color (aparece el check).
  */
 export function ChoiceRow({
@@ -32,17 +33,18 @@ export function ChoiceRow({
       disabled={disabled}
       onClick={onSelect}
       className={cn(
-        "group flex min-h-16 w-full items-center gap-4 rounded-lg border bg-surface-raised p-4 text-left",
-        "transition-[transform,border-color,background-color] duration-[var(--mb-duration-fast)] ease-out-strong",
+        "group -ml-4 flex min-h-20 w-[calc(100%+1rem)] items-center gap-4 rounded-r-full py-4 pr-6 pl-4 text-left sm:ml-0 sm:w-full sm:pl-6",
+        "origin-left",
+        "transition-[transform,background-color,color] duration-[var(--mb-duration-fast)] ease-out-strong",
         "active:scale-[0.98] active:duration-[var(--mb-duration-press)]",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
         "disabled:pointer-events-none disabled:opacity-45",
-        selected ? "border-primary bg-primary-soft" : "border-line hover:border-line-strong",
+        selected ? "mb-picked" : "bg-surface-raised text-ink hover:bg-surface-sunken",
       )}
     >
       {leading}
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="text-title text-ink">{title}</span>
+        <span className="text-lead text-ink">{title}</span>
         {description ? <span className="text-caption text-ink-muted">{description}</span> : null}
       </span>
       {aside ? <span className="shrink-0 text-right">{aside}</span> : null}

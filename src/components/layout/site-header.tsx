@@ -2,8 +2,8 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 
-/** Encabezado de las pantallas de la tienda: volver a la izquierda, logo a la derecha. */
-export function ShopHeader({ backHref, backLabel }: { backHref: string; backLabel: string }) {
+/** Encabezado de las pantallas públicas: volver a la izquierda, logo a la derecha. */
+export function SiteHeader({ backHref, backLabel }: { backHref: string; backLabel: string }) {
   return (
     <header className="flex items-center justify-between gap-4">
       <Link

@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProductDetail } from "@/modules/shop/components/product-detail";
-import { ShopHeader } from "@/modules/shop/components/shop-header";
+import { SiteHeader } from "@/components/layout/site-header";
 import { getProductBySlug } from "@/modules/shop/queries";
 
 export async function generateMetadata({ params }: PageProps<"/tienda/[slug]">): Promise<Metadata> {
@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: PageProps<"/tienda/[slug]">):
 export default function ProductoPage({ params }: PageProps<"/tienda/[slug]">) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-6 px-4 pt-6 pb-8 sm:px-6 sm:pt-10">
-      <ShopHeader backHref="/tienda" backLabel="Tienda" />
+      <SiteHeader backHref="/tienda" backLabel="Tienda" />
       <Suspense fallback={<DetailSkeleton />}>
         <Detail params={params} />
       </Suspense>

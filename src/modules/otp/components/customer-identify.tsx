@@ -73,7 +73,7 @@ export function CustomerIdentify({
                 required
               />
             </Field>
-            <Button type="submit" block loading={pending} disabled={name.trim().length < 2}>
+            <Button type="submit" size="lg" block loading={pending} disabled={name.trim().length < 2}>
               {submitLabel}
             </Button>
             <Button
@@ -102,7 +102,7 @@ export function CustomerIdentify({
                 required
               />
             </Field>
-            <Button type="submit" block loading={pending} disabled={phoneInput.trim().length < 8}>
+            <Button type="submit" size="lg" block loading={pending} disabled={phoneInput.trim().length < 8}>
               {submitLabel}
             </Button>
           </>

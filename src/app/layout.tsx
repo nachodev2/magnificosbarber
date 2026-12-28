@@ -1,13 +1,22 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo, Big_Shoulders } from "next/font/google";
+import { Archivo, Big_Shoulders, Schibsted_Grotesk } from "next/font/google";
 import { Providers } from "@/components/providers";
 import { THEME_BAR_COLOR, themeInitScript } from "@/lib/theme";
 import "./globals.css";
 
+// Letra de toda la app.
+const schibsted = Schibsted_Grotesk({
+  variable: "--font-schibsted",
+  subsets: ["latin"],
+  display: "swap",
+});
+
+// Archivo y Big Shoulders quedan solo para la tarjeta de cortes, que mantiene su diseño.
 const archivo = Archivo({
   variable: "--font-archivo",
   subsets: ["latin"],
   display: "swap",
+  preload: false,
 });
 
 // "Big Shoulders Display" ahora vive en Google Fonts como "Big Shoulders" (variable, con eje opsz).
@@ -17,6 +26,7 @@ const bigShoulders = Big_Shoulders({
   adjustFontFallback: false,
   subsets: ["latin"],
   display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -46,7 +56,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       data-theme="hueso"
       suppressHydrationWarning
       data-host-badge={process.env.NETLIFY ? "" : undefined}
-      className={`${archivo.variable} ${bigShoulders.variable}`}
+      className={`${schibsted.variable} ${archivo.variable} ${bigShoulders.variable}`}
     >
       <head>
         {/* Tema antes de pintar: sin parpadeo de claro a oscuro. */}

@@ -104,13 +104,13 @@ export function OrderView({
               <li key={item.productId} className="flex items-baseline gap-3 text-body">
                 <span className="w-7 shrink-0 tabular-nums text-ink-muted">{item.qty}×</span>
                 <span className="min-w-0 flex-1 text-ink">{item.name}</span>
-                <span className="tabular-nums text-ink">{formatArs(item.unitPriceArs * item.qty)}</span>
+                <span className="text-ink">{formatArs(item.unitPriceArs * item.qty)}</span>
               </li>
             ))}
           </ul>
           <div className="flex items-baseline justify-between border-t border-line pt-4">
             <span className="text-label text-ink-muted">Total</span>
-            <span className="text-title tabular-nums text-ink">{formatArs(order.totalArs)}</span>
+            <span className="text-title text-ink">{formatArs(order.totalArs)}</span>
           </div>
           <p className="text-caption text-ink-muted">Entrega: {DELIVERY_UI[order.delivery].label}</p>
         </section>

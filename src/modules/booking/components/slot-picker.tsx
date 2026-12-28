@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, type Variants } from "motion/react";
 import { useEffect, useRef } from "react";
 import { Skeleton } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -9,9 +9,33 @@ import { fadeUp, stagger, transition } from "@/lib/motion";
 import type { DayDTO } from "../actions";
 import { capitalize, dayParts, longDay } from "../display";
 
+/** Turnos por diente. Con más de cuatro en una hora (turnos cada 5 o 10 min) sigue en otro diente. */
+const PER_TOOTH = 4;
+
+type Slot = DayDTO["slots"][number];
+
+function toTeeth(slots: Slot[]) {
+  const teeth: { key: string; slots: Slot[] }[] = [];
+  let hour = "";
+  for (const s of slots) {
+    const h = formatTime(new Date(s.startsAt)).slice(0, 2);
+    const last = teeth.at(-1);
+    if (last && h === hour && last.slots.length < PER_TOOTH) last.slots.push(s);
+    else teeth.push({ key: s.startsAt, slots: [s] });
+    hour = h;
+  }
+  return teeth;
+}
+
+const tooth: Variants = {
+  hidden: { opacity: 0, x: -24 },
+  show: { opacity: 1, x: 0, transition: transition.enter },
+};
+
 /**
- * Día y horario. Los días van en una tira horizontal (en el celular se desliza con el pulgar);
- * los horarios, agrupados en mañana y tarde.
+ * Día y horario. Los días van en una tira horizontal (en el celular se desliza con el pulgar).
+ * Los horarios son un peine: cada diente es una hora con sus turnos libres, así de un vistazo
+ * se ve a qué hora hay más lugar.
  */
 export function SlotPicker({
   days,
@@ -43,12 +67,12 @@ export function SlotPicker({
       <div className="flex flex-col gap-6" aria-busy="true" aria-label="Buscando horarios">
         <div className="flex gap-2 overflow-hidden">
           {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-18 w-14 shrink-0" />
+            <Skeleton key={i} className="h-20 w-14 shrink-0" />
           ))}
         </div>
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-          {Array.from({ length: 8 }, (_, i) => (
-            <Skeleton key={i} className="h-11" />
+        <div className="-ml-4 flex flex-col gap-1.5 border-l-16 border-surface-sunken sm:ml-0">
+          {["w-full", "w-3/4", "w-full", "w-1/2", "w-full", "w-3/4"].map((w, i) => (
+            <Skeleton key={i} className={cn("h-12 rounded-l-none rounded-r-full", w)} />
           ))}
         </div>
       </div>
@@ -74,7 +98,7 @@ export function SlotPicker({
         ref={stripRef}
         role="group"
         aria-label="Día"
-        className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-6 sm:scroll-px-6 sm:px-6"
+        className="-mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-6 sm:scroll-px-6 sm:px-6"
       >
         {days.map((d) => {
           const parts = dayParts(d.date);
@@ -90,22 +114,28 @@ export function SlotPicker({
               disabled={empty}
               onClick={() => onDateChange(d.date)}
               className={cn(
-                "relative flex h-18 w-14 shrink-0 snap-start flex-col items-center justify-center gap-0.5 rounded-md border",
-                "transition-[transform,border-color,color] duration-[var(--mb-duration-fast)] ease-out-strong",
+                "relative flex h-20 w-14 shrink-0 snap-start flex-col items-start justify-between pb-3 text-left",
+                "transition-[transform,color] duration-[var(--mb-duration-fast)] ease-out-strong",
                 "active:scale-[0.96] active:duration-[var(--mb-duration-press)]",
-                "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
-                "disabled:pointer-events-none disabled:border-dashed disabled:opacity-40",
-                selected ? "border-primary text-on-primary" : "border-line-strong text-ink hover:border-ink-muted",
+                "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
+                "disabled:pointer-events-none disabled:opacity-35",
+                selected ? "text-ink" : "text-ink-muted hover:text-ink",
               )}
             >
               {selected ? (
-                <motion.span layoutId="booking-day" transition={transition.snappy} className="absolute inset-0 rounded-[3px] bg-primary" />
+                <motion.span
+                  layoutId="booking-day"
+                  transition={transition.snappy}
+                  aria-hidden="true"
+                  className="absolute bottom-0 left-0 h-1.5 w-10 bg-primary"
+                />
               ) : null}
-              <span className="relative text-overline">{parts.weekday}</span>
-              <span className="relative font-display text-2xl leading-none font-bold" data-numeric>
+              <span className="text-caption font-medium first-letter:uppercase">
+                {parts.weekday} <span className="sr-only">{parts.month}</span>
+              </span>
+              <span className="text-display-m" data-numeric>
                 {parts.day}
               </span>
-              <span className={cn("relative text-caption", selected ? "text-on-primary" : "text-ink-muted")}>{parts.month}</span>
             </button>
           );
         })}
@@ -122,33 +152,52 @@ export function SlotPicker({
               .filter((g) => g.slots.length > 0)
               .map((group) => (
                 <section key={group.label} className="flex flex-col gap-3" aria-label={group.label}>
-                  <p className="text-overline text-ink-muted">{group.label}</p>
-                  <motion.div variants={stagger(0.02)} initial="hidden" animate="show" className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                    {group.slots.map((s) => {
-                      const selected = s.startsAt === slot;
-                      return (
-                        <motion.button
-                          key={s.startsAt}
-                          variants={fadeUp}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => onSlotChange(s.startsAt)}
-                          className={cn(
-                            "relative h-11 rounded-md border text-label",
-                            "transition-[border-color,color] duration-[var(--mb-duration-fast)] ease-out-strong active:scale-[0.97]",
-                            "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
-                            selected ? "border-primary text-on-primary" : "border-line-strong text-ink hover:bg-primary-soft",
-                          )}
-                        >
-                          {selected ? (
-                            <motion.span layoutId="booking-slot" transition={transition.snappy} className="absolute inset-0 rounded-[3px] bg-primary" />
-                          ) : null}
-                          <time className="relative" dateTime={s.startsAt}>
-                            {formatTime(new Date(s.startsAt))}
-                          </time>
-                        </motion.button>
-                      );
-                    })}
+                  <p className="text-label text-ink-muted">{group.label}</p>
+                  <motion.div
+                    variants={stagger(0.03)}
+                    initial="hidden"
+                    animate="show"
+                    className="-ml-4 flex flex-col gap-1.5 border-l-16 border-primary py-2 sm:ml-0"
+                  >
+                    {toTeeth(group.slots).map((t) => (
+                      <motion.div
+                        key={t.key}
+                        variants={tooth}
+                        style={{ width: `${(t.slots.length / PER_TOOTH) * 100}%` }}
+                        className="flex rounded-r-full bg-surface-raised"
+                      >
+                        {t.slots.map((s) => {
+                          const selected = s.startsAt === slot;
+                          return (
+                            <button
+                              key={s.startsAt}
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() => onSlotChange(s.startsAt)}
+                              className={cn(
+                                "relative h-12 min-w-0 flex-1 rounded-full text-body font-bold tracking-[-0.02em]",
+                                "transition-[transform,color,background-color] duration-[var(--mb-duration-fast)] ease-out-strong",
+                                "active:scale-[0.95] active:duration-[var(--mb-duration-press)]",
+                                "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
+                                selected ? "text-on-primary" : "text-ink hover:bg-surface-sunken",
+                              )}
+                            >
+                              {selected ? (
+                                <motion.span
+                                  layoutId="booking-slot"
+                                  transition={transition.snappy}
+                                  aria-hidden="true"
+                                  className="absolute inset-0 rounded-full bg-primary"
+                                />
+                              ) : null}
+                              <time className="relative" dateTime={s.startsAt}>
+                                {formatTime(new Date(s.startsAt))}
+                              </time>
+                            </button>
+                          );
+                        })}
+                      </motion.div>
+                    ))}
                   </motion.div>
                 </section>
               ))}

@@ -1,8 +1,8 @@
-import { ArrowLeft, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import Link from "next/link";
 import { Suspense } from "react";
+import { SiteHeader } from "@/components/layout/site-header";
 import { Button } from "@/components/ui/button";
 import { getLoyaltyCard, getLoyaltyProgram, programSummary, type LoyaltyProgram } from "@/modules/loyalty";
 import { LoyaltyCardSkeleton, LoyaltyCardView } from "@/modules/loyalty/components/loyalty-card-view";
@@ -18,13 +18,7 @@ export const metadata: Metadata = {
 export default function TarjetaPage() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-4 pt-6 pb-12 sm:px-6 sm:pt-10">
-      <Link
-        href="/"
-        className="-ml-2 inline-flex h-11 w-fit items-center gap-2 rounded-md px-2 text-label text-ink-muted transition-colors duration-[var(--mb-duration-fast)] ease-out-strong hover:text-ink active:scale-[0.97]"
-      >
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        Inicio
-      </Link>
+      <SiteHeader backHref="/" backLabel="Inicio" />
       <Suspense fallback={<LoyaltyCardSkeleton />}>
         <TarjetaContent />
       </Suspense>
