@@ -31,7 +31,7 @@ export default function PanelLayout({ children }: LayoutProps<"/admin">) {
         <header className="sticky top-0 z-20 border-b border-line bg-surface">
           <div className="flex h-14 items-center justify-between px-4 sm:px-6">
             <Link href="/admin" className="lg:invisible" aria-label="Agenda">
-              <Logo variant="wordmark" title="" className="h-auto w-24 text-primary" />
+              <Logo variant="wordmark" title="" className="h-auto w-20 text-primary sm:w-24" />
             </Link>
             <Suspense fallback={<Skeleton className="h-9 w-20" />}>
               <AdminUser />

@@ -75,9 +75,8 @@
     outline-offset: 2px;
   }
 
-  /* Los números de horarios, precios y timers no bailan. */
-  time,
-  [data-numeric] {
+  /* El timer del corte no baila. Solo ahí: en esta letra los números de ancho fijo separan "10:00" y "$ 8.000". */
+  [data-timer] {
     font-variant-numeric: tabular-nums;
   }
 
@@ -93,6 +92,15 @@
   }
 }
 
+/* Bloques con paleta propia: los valores están en src/styles/tokens.css. */
+@layer components {
+  .mb-field,
+  .mb-picked {
+    background: var(--mb-surface);
+    color: var(--mb-ink);
+  }
+}
+
 /* Sheet (src/components/ui/sheet.tsx): bottom sheet en móvil, modal desde sm. */
 @layer components {
   .mb-sheet {
@@ -105,7 +113,7 @@
     overscroll-behavior: contain;
     border: 1px solid var(--mb-line);
     border-bottom: 0;
-    border-radius: 8px 8px 0 0;
+    border-radius: 0;
     background: var(--mb-surface-raised);
     color: var(--mb-ink);
     box-shadow: var(--mb-shadow-raise);
@@ -147,7 +155,7 @@
       margin: auto;
       max-width: 28rem;
       border-bottom: 1px solid var(--mb-line);
-      border-radius: 8px;
+      border-radius: 0;
     }
     .mb-sheet:not([open]) {
       transform: scale(0.96);
@@ -166,8 +174,8 @@
  * Intro (src/components/brand/intro-splash.tsx). Línea de tiempo:
  *   0–560 ms   MAGNÍ sube y FICOS baja desde el corte (ease-out fuerte, FICOS 80 ms después)
  *   560–820 ms quieto, para que se lea
- *   820–1380   zoom hacia la pantalla (ease-in: arranca suave y se va)
- *   1000–1420  el bordó se funde y aparece la página
+ *   820–1000   el logo se va
+ *   860–1500   seis pasadas de máquina levantan el bordó, de izquierda a derecha, y aparece la página
  */
 @layer components {
   .mb-intro {
@@ -176,21 +184,33 @@
     z-index: 2147483000;
     display: grid;
     place-items: center;
-    background: var(--mb-primary);
+    overflow: hidden;
     color: var(--mb-on-primary);
     pointer-events: none;
-    animation: mb-intro-fade 420ms var(--mb-ease-out) 1000ms both;
+    animation: mb-intro-end 1ms linear 1500ms both;
   }
   .mb-intro-seen .mb-intro {
     display: none;
   }
+  .mb-intro-pass {
+    position: absolute;
+    top: 0;
+    /* 1px de más a cada lado para que no se vea la junta; abajo, la punta redonda de la pasada. */
+    left: calc(var(--i) * 100% / 6 - 1px);
+    width: calc(100% / 6 + 2px);
+    height: calc(100% + 6rem);
+    border-radius: 0 0 999px 999px;
+    background: var(--mb-primary);
+    animation: mb-intro-pass 440ms var(--mb-ease-in-out) calc(860ms + var(--i) * 40ms) both;
+    will-change: transform;
+  }
   .mb-intro-logo {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: min(1.5vw, 0.5rem);
-    animation: mb-intro-zoom 560ms cubic-bezier(0.5, 0, 0.75, 0) 820ms both;
-    will-change: transform;
+    animation: mb-intro-logo-out 180ms var(--mb-ease-out) 820ms both;
   }
   /* Cada mitad vive en su "ranura": entra desde el corte, no desde afuera de la pantalla. */
   .mb-intro-line {
@@ -224,9 +244,20 @@
       transform: translateY(-105%);
     }
   }
-  @keyframes mb-intro-zoom {
+  @keyframes mb-intro-logo-out {
     to {
-      transform: scale(14);
+      opacity: 0;
+      transform: translateY(-16px);
+    }
+  }
+  @keyframes mb-intro-pass {
+    to {
+      transform: translateY(-101%);
+    }
+  }
+  @keyframes mb-intro-end {
+    to {
+      visibility: hidden;
     }
   }
   @keyframes mb-intro-fade {
@@ -240,9 +271,30 @@
     .mb-intro {
       animation: mb-intro-fade 240ms var(--mb-ease-out) 500ms both;
     }
+    .mb-intro-pass,
     .mb-intro-logo,
     .mb-intro-top,
     .mb-intro-bottom {
+      animation: none;
+    }
+  }
+}
+
+/* Inicio: la figura sube una sola vez, detrás de la intro. */
+@layer components {
+  .mb-hero-figure {
+    animation: mb-hero-rise 600ms var(--mb-ease-out) both;
+  }
+  html:not(.mb-intro-seen) .mb-hero-figure {
+    animation-delay: 1050ms;
+  }
+  @keyframes mb-hero-rise {
+    from {
+      transform: translateY(32px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mb-hero-figure {
       animation: none;
     }
   }

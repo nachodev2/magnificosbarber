@@ -216,28 +216,33 @@ export function BookingFlow({
 
   return (
     <div className="flex flex-col gap-8 pb-56">
-      {/* Progreso: una barra que crece con transform, sin animar width. */}
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-4">
-          <button
-            type="button"
-            onClick={goBack}
-            className="-ml-2 inline-flex h-11 items-center gap-2 rounded-md px-2 text-label text-ink-muted transition-colors duration-[var(--mb-duration-fast)] hover:text-ink focus-visible:outline-2 focus-visible:outline-focus active:scale-[0.97]"
-          >
-            <ArrowLeft aria-hidden="true" className="size-4" />
-            {index === 0 ? "Inicio" : "Atrás"}
-          </button>
-          <p className="text-overline text-ink-muted" data-numeric aria-live="polite">
-            Paso {index + 1} de {steps.length}
+      {/* Progreso: un tramo por paso, que se llena con transform. El logo lo pone la página, a la derecha. */}
+      <div className="flex flex-col gap-5">
+        <button
+          type="button"
+          onClick={goBack}
+          className="-ml-2 inline-flex h-11 w-fit items-center gap-2 rounded-md px-2 text-label text-ink-muted transition-[color,transform] duration-[var(--mb-duration-fast)] ease-out-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-focus active:scale-[0.97]"
+        >
+          <ArrowLeft aria-hidden="true" className="size-4" />
+          {index === 0 ? "Inicio" : "Atrás"}
+        </button>
+        <div className="flex items-center gap-4">
+          <div className="flex flex-1 gap-1" aria-hidden="true">
+            {steps.map((s, i) => (
+              <span key={s} className="h-1.5 flex-1 overflow-hidden bg-surface-sunken">
+                <motion.span
+                  className="block h-full origin-left bg-primary"
+                  initial={false}
+                  animate={{ scaleX: i <= index ? 1 : 0 }}
+                  transition={{ duration: 0.3, ease: ease.out }}
+                />
+              </span>
+            ))}
+          </div>
+          <p className="text-label text-ink-muted" data-numeric aria-live="polite">
+            <span className="sr-only">Paso </span>
+            {index + 1} de {steps.length}
           </p>
-        </div>
-        <div className="h-0.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
-          <motion.div
-            className="h-full origin-left bg-primary"
-            initial={false}
-            animate={{ scaleX: (index + 1) / steps.length }}
-            transition={{ duration: 0.3, ease: ease.out }}
-          />
         </div>
       </div>
 
@@ -574,7 +579,7 @@ export function BookingFlow({
             initial={{ y: "100%" }}
             animate={{ y: 0, transition: transition.sheet }}
             exit={{ y: "100%", transition: { duration: 0.16, ease: ease.out } }}
-            className="mb-bottom-bar fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface-raised shadow-raise"
+            className="mb-bottom-bar mb-field fixed inset-x-0 bottom-0 z-20"
           >
             <div className="mx-auto flex w-full max-w-xl flex-col gap-3 px-4 pt-4 pb-bottom-safe sm:px-6">
               {step === "horario" && slot ? (
@@ -711,7 +716,7 @@ function Avatar({ barber }: { barber: BookingBarber }) {
     <span
       aria-hidden="true"
       className={cn(
-        "grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-primary font-display text-lg font-bold text-on-primary",
+        "grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-primary font-display text-lg font-extrabold text-on-primary",
       )}
     >
       {barber.photoUrl ? (

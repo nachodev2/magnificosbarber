@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getSettings } from "@/lib/settings";
 import { autoConfirmActive, checkoutUrl, getTransferPayment, transferDueCents } from "@/modules/payments";
 import { OrderView } from "@/modules/shop/components/order-view";
-import { ShopHeader } from "@/modules/shop/components/shop-header";
+import { SiteHeader } from "@/components/layout/site-header";
 import { getOrder, getOrderPreferenceId } from "@/modules/shop/queries";
 
 export const metadata: Metadata = { title: "Tu pedido", robots: { index: false } };
@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Tu pedido", robots: { index: false }
 export default function PedidoPage({ params, searchParams }: PageProps<"/tienda/pedido/[id]">) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-8 px-4 pt-6 pb-8 sm:px-6 sm:pt-10">
-      <ShopHeader backHref="/tienda" backLabel="Tienda" />
+      <SiteHeader backHref="/tienda" backLabel="Tienda" />
       <Suspense fallback={<OrderSkeleton />}>
         <Order params={params} searchParams={searchParams} />
       </Suspense>
@@ -55,7 +55,7 @@ async function Order({
               cbu: settings.transfer_cbu,
               holder: settings.transfer_holder,
               dueCents: transferDueCents(payment),
-              reported: payment.reportedAt !== null,
+              reportedAt: payment.reportedAt?.toISOString() ?? null,
               holdUntil: order.holdExpiresAt.toISOString(),
               automatic,
             }

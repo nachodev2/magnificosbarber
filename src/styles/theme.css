@@ -24,12 +24,16 @@
   --color-transparent: transparent;
   --color-current: currentColor;
 
-  --font-display: var(--font-big-shoulders), "Arial Narrow", sans-serif;
-  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-schibsted), Arial, ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  /* Solo la tarjeta de cortes (punch-card.tsx). */
+  --font-card: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-card-display: var(--font-big-shoulders), "Arial Narrow", sans-serif;
 
-  --radius-sm: 2px;
-  --radius-md: 4px;
-  --radius-lg: 8px;
+  /* Corte recto en bloques y botones; lo elegible (dientes del peine) va redondo de un lado. */
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
   --radius-full: 999px;
 
   --shadow-raise: var(--mb-shadow-raise);
@@ -39,33 +43,42 @@
   --ease-drawer: var(--mb-ease-drawer);
 }
 
-/* Escala tipográfica del design system. Los display van en mayúsculas. */
+/* Escala tipográfica. Títulos grandes, pesados y apretados, en minúscula. */
 @utility text-display-xl {
   font-family: var(--font-display);
-  font-size: clamp(3rem, 2rem + 6vw, 4.5rem);
-  line-height: 0.89;
+  font-size: clamp(3.25rem, 1.6rem + 7.6vw, 6.5rem);
+  line-height: 0.92;
   font-weight: 800;
-  text-transform: uppercase;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
 }
 @utility text-display-l {
   font-family: var(--font-display);
-  font-size: clamp(2.25rem, 1.75rem + 2.5vw, 2.75rem);
-  line-height: 0.91;
+  font-size: clamp(2.375rem, 1.7rem + 3vw, 3.25rem);
+  line-height: 1;
   font-weight: 800;
-  text-transform: uppercase;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
 }
 @utility text-display-m {
   font-family: var(--font-display);
-  font-size: 1.75rem;
+  font-size: 1.875rem;
   line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+/* Nombre de una opción grande (servicio, barbero). */
+@utility text-lead {
+  font-size: 1.3125rem;
+  line-height: 1.5rem;
   font-weight: 700;
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
+  letter-spacing: -0.025em;
 }
 @utility text-title {
   font-size: 1.125rem;
   line-height: 1.5rem;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: -0.015em;
 }
 @utility text-body {
   font-size: 1rem;
@@ -83,9 +96,7 @@
   font-weight: 400;
 }
 @utility text-overline {
-  font-size: 0.75rem;
-  line-height: 1rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
 }

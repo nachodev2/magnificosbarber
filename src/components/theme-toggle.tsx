@@ -54,7 +54,7 @@ export function ThemeToggle({ className }: { className?: string }) {
     <div
       role="radiogroup"
       aria-label="Tema de la página"
-      className={cn("inline-flex items-center gap-0.5 rounded-md border border-line bg-surface-raised p-0.5", className)}
+      className={cn("inline-flex items-center gap-0.5 rounded-md bg-surface-raised p-0.5", className)}
     >
       {OPTIONS.map(({ value, label, icon: Icon }) => {
         const active = pref === value;
@@ -71,7 +71,7 @@ export function ThemeToggle({ className }: { className?: string }) {
               window.dispatchEvent(new Event(CHANGE_EVENT));
             }}
             className={cn(
-              "relative grid size-10 place-items-center rounded-[5px] text-ink-muted",
+              "relative grid size-10 place-items-center rounded-md text-ink-muted",
               "transition-[color,transform] duration-[var(--mb-duration-fast)] ease-out-strong hover:text-ink active:scale-[0.94]",
               "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus",
               active && "text-on-primary hover:text-on-primary",
@@ -82,7 +82,7 @@ export function ThemeToggle({ className }: { className?: string }) {
                 layoutId={`${id}-theme`}
                 transition={transition.snappy}
                 aria-hidden="true"
-                className="absolute inset-0 rounded-[5px] bg-primary"
+                className="absolute inset-0 rounded-md bg-primary"
               />
             ) : null}
             <Icon aria-hidden="true" className="relative size-[18px]" strokeWidth={1.75} />

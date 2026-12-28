@@ -77,7 +77,7 @@ function CartBar({ onOpen, hidden }: { onOpen: () => void; hidden: boolean }) {
                 </motion.span>
               </span>
               <span className="ml-1 text-label">Ver carrito</span>
-              <span className="ml-auto text-label tabular-nums">{formatArs(totalArs)}</span>
+              <span className="ml-auto text-label">{formatArs(totalArs)}</span>
               <ArrowRight aria-hidden="true" className="size-4" />
             </button>
           </motion.div>
@@ -227,7 +227,7 @@ function CartContents({ onClose }: { onClose: () => void }) {
             key={totalArs}
             initial={{ opacity: 0.4, y: -2 }}
             animate={{ opacity: 1, y: 0, transition: transition.enter }}
-            className="text-display-m tabular-nums text-ink"
+            className="text-display-m text-ink"
           >
             {formatArs(totalArs)}
           </motion.span>
@@ -273,7 +273,7 @@ function CartLine({ item, onNavigate }: { item: CartItem; onNavigate: () => void
       </Link>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="truncate text-label text-ink">{item.name}</span>
-        <span className="text-caption tabular-nums text-ink-muted">
+        <span className="text-caption text-ink-muted">
           {formatArs(item.priceArs)}
           {item.qty > 1 ? ` · ${formatArs(item.priceArs * item.qty)}` : null}
         </span>

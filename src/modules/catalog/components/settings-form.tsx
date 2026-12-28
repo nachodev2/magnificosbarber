@@ -240,8 +240,8 @@ export function SettingsForm({
           name="whatsapp_auto_enabled"
           checked={autoWhatsapp}
           onCheckedChange={setAutoWhatsapp}
-          label="Mandar los recordatorios solos"
-          description="24 h y 2 h antes de cada turno. Necesita una cuenta de Meta y cobra por mensaje. Apagado, los mandás con el botón “Recordar” de la Agenda."
+          label="Mandar los mensajes solos"
+          description="Recordatorios 24 h y 2 h antes, y el aviso de turno confirmado si el pago tardó. Necesita una cuenta de Meta y cobra por mensaje. Apagado, los mandás vos desde la Agenda."
           className="sm:col-span-2"
         />
         <div className={autoWhatsapp ? "contents" : "hidden"}>
@@ -255,8 +255,11 @@ export function SettingsForm({
           >
             <Input key={state.key} name="whatsapp_token" type="password" autoComplete="off" />
           </Field>
-          <Field label="Nombre de la plantilla" error={e.whatsapp_template} hint="Como la aprobó Meta.">
+          <Field label="Plantilla del recordatorio" error={e.whatsapp_template} hint="Como la aprobó Meta.">
             <Input name="whatsapp_template" autoCapitalize="none" spellCheck={false} defaultValue={settings.whatsapp_template} />
+          </Field>
+          <Field label="Plantilla de turno confirmado" error={e.whatsapp_confirm_template} hint="Se manda si el pago tardó en verificarse.">
+            <Input name="whatsapp_confirm_template" autoCapitalize="none" spellCheck={false} defaultValue={settings.whatsapp_confirm_template} />
           </Field>
           <Field label="Celular para probar" optional>
             <Input type="tel" inputMode="tel" value={testPhone} onChange={(ev) => setTestPhone(ev.target.value)} />

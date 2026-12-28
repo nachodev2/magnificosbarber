@@ -2,7 +2,8 @@ import "server-only";
 import { env } from "@/lib/env";
 import { formatArPhone } from "@/lib/phone";
 import { formatTime } from "@/lib/format";
-import { sendMail } from "@/modules/notifications";
+import { enqueueWhatsapp, processMailQueue, sendMail, whatsappConfigured } from "@/modules/notifications";
+import { getTransferPayment } from "@/modules/payments";
 import { getAppointmentDetails } from "./details";
 import { dayText } from "./display";
 import { getGroup } from "./group";
@@ -29,6 +30,21 @@ export async function notifyConfirmed(appointmentId: string) {
   ]
     .filter(Boolean)
     .join("\n\n");
+
+  // Si el pago tardó en verificarse, a la persona se le dijo que le íbamos a avisar por WhatsApp.
+  const transfer = await getTransferPayment({ kind: "sena", appointmentId: a.leadId });
+  const waited = transfer?.reportedAt ? Date.now() - transfer.reportedAt.getTime() > 60_000 : false;
+  if (waited && !a.customerEmail && (await whatsappConfigured())) {
+    const id = await enqueueWhatsapp({
+      kind: "turno_confirmado",
+      to: a.customerPhone,
+      body: customerBody,
+      params: [name ?? "¿cómo va?", `${dayText(a.startsAt)} a las ${formatTime(a.startsAt)}`, a.serviceName, manageUrl(a.id, true)],
+      dedupeKey: `turno_confirmado:${a.id}`,
+      appointmentId: a.id,
+    });
+    if (id) await processMailQueue({ limit: 5 }).catch((e) => console.error("[booking] aviso por WhatsApp", e));
+  }
 
   await Promise.all([
     sendMail({

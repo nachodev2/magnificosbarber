@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Logo } from "@/components/brand/logo";
+import { SiteHeader } from "@/components/layout/site-header";
 import { Skeleton } from "@/components/ui";
 import { getSettings } from "@/lib/settings";
 import { AppointmentView } from "@/modules/booking/components/appointment-view";
@@ -23,13 +22,7 @@ export const metadata: Metadata = {
 export default function TurnoPage({ params, searchParams }: PageProps<"/turno/[token]">) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-8 px-4 pt-6 pb-12 sm:px-6 sm:pt-10">
-      <Link
-        href="/"
-        aria-label="Magníficos Barber, ir al inicio"
-        className="w-fit rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
-      >
-        <Logo variant="wordmark" title="" className="h-5 w-auto text-primary" />
-      </Link>
+      <SiteHeader backHref="/" backLabel="Inicio" />
       <Suspense fallback={<TurnoSkeleton />}>
         <TurnoLoader params={params} searchParams={searchParams} />
       </Suspense>
@@ -91,7 +84,7 @@ async function TurnoLoader({ params, searchParams }: Pick<PageProps<"/turno/[tok
               cbu: settings.transfer_cbu,
               holder: settings.transfer_holder,
               dueCents: due,
-              reported: transfer.reportedAt !== null,
+              reportedAt: transfer.reportedAt?.toISOString() ?? null,
               holdUntil: appointment.holdExpiresAt.toISOString(),
               automatic,
             }

@@ -2,7 +2,7 @@ import "server-only";
 import { attachDatabasePool } from "@vercel/functions";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
-import { onCloudflare, requestScope } from "@/lib/cloudflare";
+import { hyperdriveUrl, onCloudflare, requestScope } from "@/lib/cloudflare";
 import { env } from "@/lib/env";
 import * as schema from "./schema";
 
@@ -10,9 +10,9 @@ import * as schema from "./schema";
  * En producción, DATABASE_URL es la URL *pooled* de Neon (host con `-pooler`).
  * En local sirve cualquier Postgres (ver README).
  */
-function createDb(max: number) {
+function createDb(max: number, connectionString = env.DATABASE_URL) {
   const pool = new Pool({
-    connectionString: env.DATABASE_URL,
+    connectionString,
     max,
     // Se reusa la conexión entre consultas cercanas en vez de cerrarla a los 5 s.
     idleTimeoutMillis: 60_000,
@@ -40,7 +40,7 @@ function currentDb(): Db {
     const scope = requestScope();
     let found = dbByRequest.get(scope);
     if (!found) {
-      found = createDb(5).db;
+      found = createDb(5, hyperdriveUrl()).db;
       dbByRequest.set(scope, found);
     }
     return found;

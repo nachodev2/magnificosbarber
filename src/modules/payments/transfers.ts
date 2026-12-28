@@ -1,7 +1,7 @@
 import "server-only";
 import { and, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { payments, settings as settingsTable } from "@/lib/db/schema";
+import { auditLog, payments, settings as settingsTable } from "@/lib/db/schema";
 import { env } from "@/lib/env";
 import { getSettings } from "@/lib/settings";
 import { listIncomingTransfers, type IncomingTransfer } from "./mercadopago";
@@ -201,4 +201,11 @@ export function matchTransfers<P extends { due: number; createdAt: Date }>(pendi
     matches.push({ payment: candidates[0], transfer });
   }
   return matches;
+}
+
+/** El cliente vio la confirmación en su pantalla: ya no hace falta que el local le avise. */
+export async function markConfirmationSeen(target: PaymentTarget) {
+  const payment = await getTransferPayment(target);
+  if (payment?.status !== "approved" || !payment.reportedAt) return;
+  await db.insert(auditLog).values({ action: "resolver_transferencia", entity: "payment", entityId: payment.id, data: { por: "cliente" } });
 }

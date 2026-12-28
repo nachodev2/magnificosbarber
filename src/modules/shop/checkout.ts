@@ -14,6 +14,7 @@ import {
   createPreference,
   createTransferPayment,
   getTransferPayment,
+  markConfirmationSeen,
   markTransferReported,
   reconcileTransfers,
   resolvePaymentMethod,
@@ -199,7 +200,9 @@ export async function checkOrderTransfer(orderId: string): Promise<{ settled: bo
   if (!id.success) return { settled: false };
   await lookForTransfers();
   const [order] = await db.select({ status: orders.status }).from(orders).where(eq(orders.id, id.data));
-  return { settled: Boolean(order) && order.status !== "pendiente_pago" };
+  if (!order || order.status === "pendiente_pago") return { settled: false };
+  if (order.status === "pagado") await markConfirmationSeen({ kind: "tienda", orderId: id.data });
+  return { settled: true };
 }
 
 async function lookForTransfers() {

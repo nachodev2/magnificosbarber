@@ -59,7 +59,7 @@ export function ProductDetail({ product }: { product: Product }) {
         <div className="flex flex-col gap-3">
           {product.categoryName ? <p className="text-overline text-ink-muted">{product.categoryName}</p> : null}
           <h1 className="text-display-l text-ink">{product.name}</h1>
-          <p className="flex flex-wrap items-baseline gap-x-3 text-title tabular-nums text-ink">
+          <p className="flex flex-wrap items-baseline gap-x-3 text-title text-ink">
             {formatArs(product.priceArs)}
             <StockNote available={product.available} />
           </p>
