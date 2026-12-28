@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { PageTransition, RevealTransition } from "@/components/layout/page-transition";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProductDetail } from "@/modules/shop/components/product-detail";
 import { SiteHeader } from "@/components/layout/site-header";
@@ -16,12 +17,16 @@ export async function generateMetadata({ params }: PageProps<"/tienda/[slug]">):
 
 export default function ProductoPage({ params }: PageProps<"/tienda/[slug]">) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-6 px-4 pt-6 pb-8 sm:px-6 sm:pt-10">
-      <SiteHeader backHref="/tienda" backLabel="Tienda" />
-      <Suspense fallback={<DetailSkeleton />}>
-        <Detail params={params} />
-      </Suspense>
-    </main>
+    <PageTransition>
+      <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-6 px-4 pt-6 pb-8 sm:px-6 sm:pt-10">
+        <SiteHeader backHref="/tienda" backLabel="Tienda" />
+        <Suspense fallback={<DetailSkeleton />}>
+          <RevealTransition>
+            <Detail params={params} />
+          </RevealTransition>
+        </Suspense>
+      </main>
+    </PageTransition>
   );
 }
 

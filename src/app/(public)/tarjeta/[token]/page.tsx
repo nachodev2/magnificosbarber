@@ -1,8 +1,9 @@
-import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
+import { SiteHeader } from "@/components/layout/site-header";
+import { PageTransition, RevealTransition } from "@/components/layout/page-transition";
 import { buttonClasses } from "@/components/ui/button";
 import { getLoyaltyCard } from "@/modules/loyalty";
 import { verifyLoyaltyCardToken } from "@/modules/loyalty/card-link";
@@ -18,18 +19,16 @@ export const metadata: Metadata = {
 /** Tarjeta por link privado (solo lectura, sin código). */
 export default function TarjetaPorLinkPage({ params }: PageProps<"/tarjeta/[token]">) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-4 pt-6 pb-12 sm:px-6 sm:pt-10">
-      <Link
-        href="/"
-        className="-ml-2 inline-flex h-11 w-fit items-center gap-2 rounded-md px-2 text-label text-ink-muted transition-colors duration-[var(--mb-duration-fast)] ease-out-strong hover:text-ink active:scale-[0.97]"
-      >
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        Inicio
-      </Link>
-      <Suspense fallback={<LoyaltyCardSkeleton />}>
-        <TarjetaPorLink params={params} />
-      </Suspense>
-    </main>
+    <PageTransition>
+      <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-4 pt-6 pb-12 sm:px-6 sm:pt-10">
+        <SiteHeader backHref="/" backLabel="Inicio" />
+        <Suspense fallback={<LoyaltyCardSkeleton />}>
+          <RevealTransition>
+            <TarjetaPorLink params={params} />
+          </RevealTransition>
+        </Suspense>
+      </main>
+    </PageTransition>
   );
 }
 

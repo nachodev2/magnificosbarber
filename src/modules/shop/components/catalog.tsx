@@ -4,6 +4,7 @@ import { Check, Plus } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useState } from "react";
+import { ProductPhotoTransition } from "@/components/layout/page-transition";
 import { cn } from "@/lib/cn";
 import { formatArs } from "@/lib/format";
 import { ease, transition } from "@/lib/motion";
@@ -104,16 +105,18 @@ function ProductCard({ product, priority }: { product: CatalogProduct; priority:
           href={`/tienda/${product.slug}`}
           className="block overflow-hidden rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
-          <ProductThumb
-            name={product.name}
-            image={product.image}
-            priority={priority}
-            sizes="(min-width: 640px) 33vw, 50vw"
-            className={cn(
-              "aspect-[4/5] text-[1.75rem] transition-transform duration-[var(--mb-duration-slow)] ease-out-strong group-hover:scale-[1.02]",
-              soldOut && "opacity-50",
-            )}
-          />
+          <ProductPhotoTransition slug={product.slug}>
+            <ProductThumb
+              name={product.name}
+              image={product.image}
+              priority={priority}
+              sizes="(min-width: 640px) 33vw, 50vw"
+              className={cn(
+                "aspect-[4/5] text-[1.75rem] transition-transform duration-[var(--mb-duration-slow)] ease-out-strong group-hover:scale-[1.02]",
+                soldOut && "opacity-50",
+              )}
+            />
+          </ProductPhotoTransition>
           <span className="sr-only">Ver {product.name}</span>
         </Link>
 
@@ -150,7 +153,7 @@ function ProductCard({ product, priority }: { product: CatalogProduct; priority:
         ) : null}
 
         {inCart > 0 ? (
-          <span className="absolute top-2 left-2 rounded-sm bg-primary px-2 py-0.5 text-caption font-medium tabular-nums text-on-primary">
+          <span className="absolute top-2 left-2 rounded-sm bg-primary px-2 py-0.5 text-caption font-medium text-on-primary">
             {inCart} en el carrito
           </span>
         ) : null}
@@ -162,7 +165,7 @@ function ProductCard({ product, priority }: { product: CatalogProduct; priority:
             {product.name}
           </Link>
         </h3>
-        <p className="flex flex-wrap items-baseline gap-x-2 text-body tabular-nums text-ink">
+        <p className="flex flex-wrap items-baseline gap-x-2 text-body text-ink">
           {formatArs(product.priceArs)}
           <StockNote available={product.available} />
         </p>

@@ -66,8 +66,8 @@ export function ThemeToggle({ className }: { className?: string }) {
             aria-checked={active}
             aria-label={label}
             title={label}
-            onClick={() => {
-              saveThemePreference(value);
+            onClick={(e) => {
+              saveThemePreference(value, e.currentTarget);
               window.dispatchEvent(new Event(CHANGE_EVENT));
             }}
             className={cn(
@@ -82,10 +82,10 @@ export function ThemeToggle({ className }: { className?: string }) {
                 layoutId={`${id}-theme`}
                 transition={transition.snappy}
                 aria-hidden="true"
-                className="absolute inset-0 rounded-md bg-primary"
+                className="absolute inset-0 bg-primary"
               />
             ) : null}
-            <Icon aria-hidden="true" className="relative size-[18px]" strokeWidth={1.75} />
+            <Icon aria-hidden="true" className="relative z-10 size-[18px]" strokeWidth={1.75} />
           </button>
         );
       })}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { PageTransition } from "@/components/layout/page-transition";
 import { z } from "zod";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getSettings } from "@/lib/settings";
@@ -18,12 +19,14 @@ export const metadata: Metadata = { title: "Tu pedido", robots: { index: false }
  */
 export default function PedidoPage({ params, searchParams }: PageProps<"/tienda/pedido/[id]">) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-8 px-4 pt-6 pb-8 sm:px-6 sm:pt-10">
-      <SiteHeader backHref="/tienda" backLabel="Tienda" />
-      <Suspense fallback={<OrderSkeleton />}>
-        <Order params={params} searchParams={searchParams} />
-      </Suspense>
-    </main>
+    <PageTransition>
+      <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-8 px-4 pt-6 pb-8 sm:px-6 sm:pt-10">
+        <SiteHeader backHref="/tienda" backLabel="Tienda" />
+        <Suspense fallback={<OrderSkeleton />}>
+          <Order params={params} searchParams={searchParams} />
+        </Suspense>
+      </main>
+    </PageTransition>
   );
 }
 

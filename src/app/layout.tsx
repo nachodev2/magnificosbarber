@@ -45,6 +45,8 @@ export const viewport: Viewport = {
   ],
   width: "device-width",
   initialScale: 1,
+  // La página llega hasta abajo de la barra del sistema (la de "volver al inicio").
+  viewportFit: "cover",
   // Android: el teclado achica la pantalla en vez de taparla (iOS lo maneja KeyboardInset).
   interactiveWidget: "resizes-content",
 };

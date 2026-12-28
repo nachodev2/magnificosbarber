@@ -257,7 +257,7 @@ Grotesk para toda la app) **todavía no está aprobada por el cliente**. Por eso
 - Tipografía con la escala del design system: `text-display-xl|l|m` (minúscula, 800), `text-lead`, `text-title`, `text-body`,
   `text-label`, `text-caption`, `text-overline`. Mínimo 16 px en texto corrido en móvil.
   La tarjeta de cortes mantiene sus letras de siempre: `font-card` (Archivo) y `font-card-display` (Big Shoulders).
-- **El degradé** es la idea de la app: la figura del inicio (`degrade-figure.tsx` + `public/brand/degrade.svg`), los
+- **El degradé** es la idea de la app: la figura del inicio (`degrade-figure.tsx`, dibujada en la página: no hay una imagen que cargar), los
   horarios como un peine donde cada diente es una hora (`slot-picker.tsx`) y las opciones como dientes que salen del
   borde (`choice-row.tsx`). Bloques y botones van con corte recto; lo elegible, redondo de un lado.
 - Bloques que cambian de paleta: `.mb-field` (bloque bordó en los dos temas) y `.mb-picked` (opción elegida). Lo de
@@ -288,7 +288,22 @@ Logos en `public/brand/`.
 
 `src/components/brand/intro-splash.tsx` (estilos `.mb-intro` en `globals.css`): MAGNÍ / FICOS entran desde el
 corte y seis pasadas de máquina levantan el bordó hasta mostrar la página. Solo CSS, ~1,5 s, una vez por visita (`sessionStorage`), solo en
-páginas públicas. Con "reducir movimiento" es un fundido corto.
+páginas públicas. Con "reducir movimiento" es un fundido corto. Mientras corre, `<html>` tiene la clase
+`mb-intro-playing`: la entrada del inicio (título, figura y el degradé que se corta) cuelga de esa clase, así
+volver al inicio o recargar no la repite.
+
+### Transiciones entre pantallas
+
+- View Transitions de React, en `src/components/layout/page-transition.tsx` (animaciones en `globals.css`).
+  Cada `page.tsx` pública envuelve su `<main>` en `<PageTransition>`; lo que llega después de un `<Suspense>`,
+  en `<RevealTransition>`. La capa del inicio cae al salir y el logo viaja al encabezado. El panel no las usa.
+- Los esqueletos calcan las medidas de lo que reemplazan: si cambia una pantalla, cambia su esqueleto.
+- Pasos y días de la reserva: `AnimatePresence mode="popLayout"`, nunca `"wait"` (deja la pantalla vacía).
+
+### Barra del sistema del celu
+
+`viewportFit: "cover"` más el fondo de `<html>` (`globals.css`): si la pantalla termina en un bloque bordó, el
+bordó sigue hasta el borde. Una pantalla nueva que termine en `.mb-field` tiene que sumarse a ese selector.
 
 ### Teclado del celu
 
