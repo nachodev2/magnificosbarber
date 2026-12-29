@@ -12,7 +12,7 @@ import { APPOINTMENT_STATUS_UI } from "@/modules/appointments/status";
 const SLOTS = ["10:00", "10:45", "11:30", "12:15", "16:00", "16:45", "17:30", "18:15"];
 
 export function Showcase() {
-  const [theme, setTheme] = useState<"hueso" | "bordo">("hueso");
+  const [theme, setTheme] = useState<"claro" | "oscuro">("oscuro");
   const [slot, setSlot] = useState<string | null>("11:30");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(true);
@@ -25,9 +25,9 @@ export function Showcase() {
         <header className="flex flex-wrap items-end justify-between gap-6">
           <Logo className="h-auto w-48 text-primary" />
           <div className="flex gap-2" role="group" aria-label="Tema">
-            {(["hueso", "bordo"] as const).map((t) => (
+            {(["oscuro", "claro"] as const).map((t) => (
               <Button key={t} variant={theme === t ? "primary" : "secondary"} size="sm" onClick={() => setTheme(t)} aria-pressed={theme === t}>
-                {t === "hueso" ? "Hueso" : "Bordó"}
+                {t === "claro" ? "Claro" : "Oscuro"}
               </Button>
             ))}
           </div>

@@ -43,7 +43,7 @@
   }
   /*
    * El fondo de <html> es lo que pinta el celu detrás de su barra de abajo. Si la pantalla termina
-   * en un bloque bordó (la capa del inicio, la barra de reserva), sigue en bordó hasta el borde.
+   * en un bloque negro (la capa del inicio, la barra de reserva), sigue en negro hasta el borde.
    */
   html:has(.mb-home, .mb-bottom-bar.mb-field) {
     background: var(--mb-field-surface);
@@ -185,7 +185,7 @@
  *   0–560 ms   MAGNÍ sube y FICOS baja desde el corte (ease-out fuerte, FICOS 80 ms después)
  *   560–820 ms quieto, para que se lea
  *   820–1000   el logo se va
- *   860–1500   seis pasadas de máquina levantan el bordó, de izquierda a derecha, y aparece la página
+ *   860–1500   seis pasadas de máquina levantan el negro, de izquierda a derecha, y aparece la página
  */
 @layer components {
   .mb-intro {
@@ -195,7 +195,7 @@
     display: grid;
     place-items: center;
     overflow: hidden;
-    color: var(--mb-on-primary);
+    color: var(--mb-ink);
     pointer-events: none;
     animation: mb-intro-end 1ms linear 1500ms both;
   }
@@ -210,7 +210,7 @@
     width: calc(100% / 6 + 2px);
     height: calc(100% + 6rem);
     border-radius: 0 0 999px 999px;
-    background: var(--mb-primary);
+    background: var(--mb-field-surface);
     animation: mb-intro-pass 440ms var(--mb-ease-in-out) calc(860ms + var(--i) * 40ms) both;
     will-change: transform;
   }
@@ -624,18 +624,18 @@ html:not(.mb-theme-changing) .mb-home-cape {
     width: 100%;
     height: 100%;
     background: var(--fig-field);
-    --fig-cape: #3b0f15;
-    --fig-collar: #efe9e1;
+    --fig-cape: #0f0f11;
+    --fig-collar: #f6f5f5;
   }
   .mb-look-clasico {
-    --fig-field: #efe9e1;
+    --fig-field: #e8e6e7;
     --fig-skin: #c27a4c;
     --fig-skin-shade: #a9633a;
   }
   .mb-look-claro {
-    --fig-field: #3b0f15;
-    --fig-cape: #efe9e1;
-    --fig-collar: #141414;
+    --fig-field: #36353a;
+    --fig-cape: #f1e1d3;
+    --fig-collar: #0f0f11;
     --fig-skin: #e2ab83;
     --fig-skin-shade: #c98d64;
     --fig-ear: #a86a45;
@@ -643,8 +643,8 @@ html:not(.mb-theme-changing) .mb-home-cape {
     --fig-swirl: #b98660;
   }
   .mb-look-cano {
-    --fig-field: #a9633a;
-    --fig-cape: #141414;
+    --fig-field: #98969d;
+    --fig-cape: #0f0f11;
     --fig-skin: #dda27c;
     --fig-skin-shade: #c1835c;
     --fig-ear: #9a5f3d;
@@ -652,7 +652,7 @@ html:not(.mb-theme-changing) .mb-home-cape {
     --fig-swirl: #a89a8d;
   }
   .mb-look-linea {
-    --fig-field: #e4ddd5;
+    --fig-field: #cfcbcd;
     --fig-skin: #7e4524;
     --fig-skin-shade: #673617;
     --fig-ear: #4b260f;
@@ -660,9 +660,9 @@ html:not(.mb-theme-changing) .mb-home-cape {
     --fig-swirl: #6a4a44;
   }
   .mb-look-tool {
-    --fig-field: #c27a4c;
-    --fig-tool: #f7f3ee;
-    --fig-tool-shade: #d6cabd;
+    --fig-field: #f1e1d3;
+    --fig-tool: #55545a;
+    --fig-tool-shade: #7d7b81;
   }
 
   .mb-pole {

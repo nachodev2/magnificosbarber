@@ -12,7 +12,7 @@ const linkClasses =
   "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus";
 
 /**
- * Inicio: un cartel. Título arriba, el degradé de atrás en el medio y la capa bordó, con el logo
+ * Inicio: un cartel. Título arriba, el degradé de atrás en el medio y la capa negra, con el logo
  * en la espalda, que es también el bloque de acciones. La figura toma el alto que queda libre.
  */
 export default function HomePage() {

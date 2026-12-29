@@ -39,10 +39,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: THEME_BAR_COLOR.hueso },
-    { media: "(prefers-color-scheme: dark)", color: THEME_BAR_COLOR.bordo },
-  ],
+  themeColor: THEME_BAR_COLOR.oscuro,
   width: "device-width",
   initialScale: 1,
   // La página llega hasta abajo de la barra del sistema (la de "volver al inicio").
@@ -55,13 +52,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="es-AR"
-      data-theme="hueso"
+      data-theme="oscuro"
       suppressHydrationWarning
       data-host-badge={process.env.NETLIFY ? "" : undefined}
       className={`${schibsted.variable} ${archivo.variable} ${bigShoulders.variable}`}
     >
       <head>
-        {/* Tema antes de pintar: sin parpadeo de claro a oscuro. */}
+        {/* Tema antes de pintar: sin parpadeo de oscuro a claro. */}
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="min-h-dvh">

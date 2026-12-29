@@ -1,71 +1,67 @@
 /*
- * Tokens de Magníficos Barber. Fuente: design system de la marca (tokens.json v3).
- * La identidad NO está aprobada por el cliente: si cambia, se cambia
- * solo este archivo. Nunca escribas un color hex en un componente.
+ * Tokens de Magníficos Barber. La paleta sale del local que quiere Luciano: paredes grafito,
+ * muebles negros y la luz cálida de los espejos. Si cambia, se cambia este archivo
+ * (y los que lista el README → "Diseño e interacción"). Nunca escribas un color hex en un componente.
  *
- * Temas: "hueso" (claro) y "bordo" (oscuro, paleta invertida). Los elige el script de
- * src/lib/theme.ts en <html>: automático según el celu o lo que el cliente eligió.
+ * Temas: "oscuro" (el de entrada) y "claro". Los pone en <html> el script de src/lib/theme.ts.
  *
  * Bloques que cambian de paleta adentro de la página (todo lo de adentro se adapta solo):
- *   .mb-field   bloque bordó con letra hueso, en los dos temas: la capa del inicio, la barra de reserva
+ *   .mb-field   bloque negro con letra clara, en los dos temas: la capa del inicio, la barra de reserva
  *   .mb-picked  opción elegida: la paleta del otro tema
  */
 
+/* Claro: el techo y el piso con luz. */
 :root,
-[data-theme="hueso"],
-[data-theme="bordo"] .mb-picked {
+[data-theme="claro"],
+[data-theme="oscuro"] .mb-picked {
   color-scheme: light;
-  --mb-surface: #efe9e1;
-  --mb-surface-raised: #f7f3ee;
-  --mb-surface-sunken: #e4ddd5;
-  --mb-line: #ddd4cb;
-  --mb-line-strong: #8a8079;
-  --mb-ink: #141414;
-  --mb-ink-muted: #5e5752;
-  --mb-primary: #3b0f15;
-  --mb-on-primary: #efe9e1;
-  --mb-primary-soft: #eadcdb;
-  --mb-danger: #a3343f;
-  --mb-danger-soft: #f4dfe0;
-  --mb-focus: #3b0f15;
-  --mb-shadow-raise: 0 1px 2px rgba(20, 20, 20, 0.06), 0 8px 24px rgba(59, 15, 21, 0.1);
-  --mb-backdrop: rgba(20, 20, 20, 0.45);
+  --mb-surface: #e8e6e7;
+  --mb-surface-raised: #f6f5f5;
+  --mb-surface-sunken: #dbd8da;
+  --mb-line: #cfcbcd;
+  --mb-line-strong: #7d7b81;
+  --mb-ink: #0f0f11;
+  --mb-ink-muted: #55545a;
+  --mb-primary: #2b2b2f;
+  --mb-on-primary: #f6f5f5;
+  --mb-primary-soft: #dbd8da;
+  --mb-danger: #b3202f;
+  --mb-danger-soft: #f3dcde;
+  --mb-focus: #0f0f11;
+  --mb-shadow-raise: 0 1px 2px rgba(15, 15, 17, 0.06), 0 8px 24px rgba(15, 15, 17, 0.1);
+  --mb-backdrop: rgba(15, 15, 17, 0.45);
 }
 
-/* Oscuro: la paleta invertida. Fondo bordó de la marca, texto y acción principal en hueso. */
-[data-theme="bordo"],
-[data-theme="hueso"] .mb-picked,
+/* Oscuro: la pared grafito. La acción principal es la luz cálida de los espejos. */
+[data-theme="oscuro"],
+[data-theme="claro"] .mb-picked,
 .mb-field {
   color-scheme: dark;
-  --mb-surface: #3b0f15;
-  --mb-surface-raised: #4a1820;
-  --mb-surface-sunken: #310b10;
-  --mb-line: #5c2a31;
-  --mb-line-strong: #a88a8c;
-  --mb-ink: #efe9e1;
-  --mb-ink-muted: #cbb9b5;
-  --mb-primary: #efe9e1;
-  --mb-on-primary: #3b0f15;
-  --mb-primary-soft: #5a2129;
-  --mb-danger: #ffb3b8;
-  --mb-danger-soft: #5c1a22;
-  --mb-focus: #efe9e1;
-  --mb-shadow-raise: 0 0 0 1px rgba(239, 233, 225, 0.06), 0 8px 24px rgba(20, 4, 6, 0.45);
-  --mb-backdrop: rgba(20, 4, 6, 0.6);
+  --mb-surface: #36353a;
+  --mb-surface-raised: #444349;
+  --mb-surface-sunken: #2b2b2f;
+  --mb-line: #525157;
+  --mb-line-strong: #98969d;
+  --mb-ink: #f6f5f5;
+  --mb-ink-muted: #bdbabf;
+  --mb-primary: #f1e1d3;
+  --mb-on-primary: #141416;
+  --mb-primary-soft: #4f4e54;
+  --mb-danger: #ff9aa3;
+  --mb-danger-soft: #5a262c;
+  --mb-focus: #f1e1d3;
+  --mb-shadow-raise: 0 0 0 1px rgba(246, 245, 245, 0.06), 0 8px 24px rgba(0, 0, 0, 0.4);
+  --mb-backdrop: rgba(0, 0, 0, 0.6);
 }
 
-/* Color del bloque .mb-field, para pintar detrás de la barra del sistema (globals.css). */
+/* Negro del bloque .mb-field, también para pintar detrás de la barra del sistema (globals.css). */
 :root {
-  --mb-field-surface: #3b0f15;
+  --mb-field-surface: #0f0f11;
 }
-[data-theme="bordo"] {
-  --mb-field-surface: #1f0609;
-}
-
-/* En oscuro el bloque va un paso más abajo que el fondo, para que se despegue. */
-[data-theme="bordo"] .mb-field {
-  --mb-surface: #1f0609;
-  --mb-surface-raised: #3b0f15;
+.mb-field,
+[data-theme="oscuro"] .mb-field {
+  --mb-surface: var(--mb-field-surface);
+  --mb-surface-raised: #2b2b2f;
 }
 
 :root {
@@ -85,34 +81,30 @@
 
 /* La escena de la compu (src/components/stage/): la barbería y el teléfono. */
 :root {
-  --mb-shop-wall: #d6cabd;
-  --mb-shop-counter: #2b0a0f;
-  --mb-shop-counter-edge: #4a1820;
-  --mb-shop-frame: #3b0f15;
-  --mb-shop-mat: #f7f3ee;
-  --mb-shop-item: #3b0f15;
-  --mb-shop-metal: #f7f3ee;
-  --mb-shop-metal-shade: #a89a8d;
-  --mb-shop-accent: #c27a4c;
-  --mb-shop-glass: rgba(247, 243, 238, 0.55);
-  --mb-shop-liquid: #a9633a;
-  --mb-shop-pole: #3b0f15;
-  --mb-shop-pole-base: #f7f3ee;
-  --mb-shop-shadow: rgba(43, 10, 15, 0.22);
-  --mb-device: #5b1a27;
-  --mb-device-edge: #8c4250;
-  --mb-device-bezel: #0a0607;
+  --mb-shop-wall: #c4c1c4;
+  --mb-shop-counter: #0f0f11;
+  --mb-shop-counter-edge: #36353a;
+  --mb-shop-frame: #0f0f11;
+  --mb-shop-mat: #f6f5f5;
+  --mb-shop-item: #1c1c1f;
+  --mb-shop-metal: #f6f5f5;
+  --mb-shop-metal-shade: #7d7b81;
+  --mb-shop-accent: #dec6ae;
+  --mb-shop-glass: rgba(246, 245, 245, 0.55);
+  --mb-shop-liquid: #a28a72;
+  --mb-shop-pole: #d92f43;
+  --mb-shop-pole-alt: #2a5af6;
+  --mb-shop-pole-base: #f6f5f5;
+  --mb-shop-shadow: rgba(15, 15, 17, 0.24);
+  --mb-device: #2b2b2f;
+  --mb-device-edge: #6a686e;
+  --mb-device-bezel: #050506;
 }
-[data-theme="bordo"] {
-  --mb-shop-wall: #2a090e;
-  --mb-shop-counter: #140405;
-  --mb-shop-counter-edge: #3b0f15;
-  --mb-shop-frame: #cbb9b5;
-  --mb-shop-item: #6e2833;
-  --mb-shop-metal: #e4ddd5;
-  --mb-shop-metal-shade: #8a7672;
-  --mb-shop-glass: rgba(239, 233, 225, 0.22);
-  --mb-shop-pole: #6e2833;
-  --mb-shop-pole-base: #efe9e1;
-  --mb-shop-shadow: rgba(10, 2, 3, 0.5);
+[data-theme="oscuro"] {
+  --mb-shop-wall: #4f4e54;
+  --mb-shop-counter-edge: #2b2b2f;
+  --mb-shop-metal: #e8e6e7;
+  --mb-shop-metal-shade: #98969d;
+  --mb-shop-glass: rgba(246, 245, 245, 0.22);
+  --mb-shop-shadow: rgba(0, 0, 0, 0.45);
 }

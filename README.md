@@ -86,7 +86,7 @@ src/
 │  ├─ motion.ts            curvas, duraciones y variants compartidas
 │  ├─ format.ts            pesos, fechas y horas en es-AR / hora de Tucumán
 │  └─ phone.ts             normaliza celulares argentinos a E.164
-├─ styles/tokens.css       ÚNICO lugar con colores; temas hueso y bordó
+├─ styles/tokens.css       ÚNICO lugar con colores; temas claro y oscuro
 ├─ styles/theme.css        puente tokens → clases de Tailwind y escala tipográfica
 └─ proxy.ts                redirección optimista del panel si no hay cookie
 drizzle/                   migraciones SQL (0001 = restricción anti turnos dobles, a mano)
@@ -249,18 +249,19 @@ ejemplo `middleware.ts` ahora es `proxy.ts`).
 
 ## Diseño e interacción
 
-La identidad (bordó `#3B0F15`, hueso `#EFE9E1`, negro `#141414`, carmín solo para errores; Schibsted
-Grotesk para toda la app) **todavía no está aprobada por el cliente**. Por eso:
+La paleta sale del local que quiere Luciano: negro `#0F0F11`, grafito `#36353A`, gris pared `#4F4E54`, gris claro
+`#E8E6E7` y luz cálida `#F1E1D3` para la acción principal; rojo solo para errores. Letra: Schibsted Grotesk.
 
 - Colores solo desde tokens (`bg-primary`, `text-ink-muted`, `border-line-strong`…). Cero hex en componentes.
-  Si la identidad cambia, se cambia `src/styles/tokens.css` y nada más.
+  Si la identidad cambia, se cambia `src/styles/tokens.css`. Copias que no leen los tokens: la barra del navegador
+  (`lib/theme.ts`), los mails (`notifications/template.ts`), `app/icon.svg` y los cuadros de la compu (`.mb-look-*`).
 - Tipografía con la escala del design system: `text-display-xl|l|m` (minúscula, 800), `text-lead`, `text-title`, `text-body`,
   `text-label`, `text-caption`, `text-overline`. Mínimo 16 px en texto corrido en móvil.
   La tarjeta de cortes mantiene sus letras de siempre: `font-card` (Archivo) y `font-card-display` (Big Shoulders).
 - **El degradé** es la idea de la app: la figura del inicio (`degrade-figure.tsx`, dibujada en la página: no hay una imagen que cargar), los
   horarios como un peine donde cada diente es una hora (`slot-picker.tsx`) y las opciones como dientes que salen del
   borde (`choice-row.tsx`). Bloques y botones van con corte recto; lo elegible, redondo de un lado.
-- Bloques que cambian de paleta: `.mb-field` (bloque bordó en los dos temas) y `.mb-picked` (opción elegida). Lo de
+- Bloques que cambian de paleta: `.mb-field` (bloque negro en los dos temas) y `.mb-picked` (opción elegida). Lo de
   adentro usa los tokens de siempre y se adapta solo.
 - Espaciado en la escala de 4/8 px de Tailwind (`p-4` = 16 px). Tarjetas `p-4 sm:p-6`.
 - **Movimiento (Emil Kowalski):** nada lineal; entradas de 150–300 ms con `ease-out-strong`; salidas más
@@ -278,16 +279,16 @@ Logos en `public/brand/`.
 
 ### Tema claro / oscuro
 
-- Dos temas en `src/styles/tokens.css`: `hueso` (claro) y `bordo` (oscuro, la paleta invertida: fondo bordó,
-  texto y botón principal en hueso). Los componentes no cambian: todo sale de los tokens.
-- Por defecto sigue al celu (`prefers-color-scheme`). El selector `<ThemeToggle>` (home, header del panel y
-  Mi cuenta) permite fijar claro u oscuro; se guarda en `localStorage` (`mb-theme`). La lógica está en
+- Dos temas en `src/styles/tokens.css`: `oscuro` (fondo grafito, botón principal en luz cálida) y `claro` (fondo gris
+  claro, botón principal en grafito). Los componentes no cambian: todo sale de los tokens.
+- La página abre siempre en oscuro. El selector `<ThemeToggle>` (home, header del panel y Mi cuenta) permite
+  pasar a claro o seguir al celu (`prefers-color-scheme`); se guarda en `localStorage` (`mb-theme`). La lógica está en
   `src/lib/theme.ts`; un script en `<head>` aplica el tema antes de pintar para que no parpadee.
 
 ### Intro
 
 `src/components/brand/intro-splash.tsx` (estilos `.mb-intro` en `globals.css`): MAGNÍ / FICOS entran desde el
-corte y seis pasadas de máquina levantan el bordó hasta mostrar la página. Solo CSS, ~1,5 s, una vez por visita (`sessionStorage`), solo en
+corte y seis pasadas de máquina levantan el negro hasta mostrar la página. Solo CSS, ~1,5 s, una vez por visita (`sessionStorage`), solo en
 páginas públicas. Con "reducir movimiento" es un fundido corto. Mientras corre, `<html>` tiene la clase
 `mb-intro-playing`: la entrada del inicio (título, figura y el degradé que se corta) cuelga de esa clase, así
 volver al inicio o recargar no la repite.
@@ -302,8 +303,8 @@ volver al inicio o recargar no la repite.
 
 ### Barra del sistema del celu
 
-`viewportFit: "cover"` más el fondo de `<html>` (`globals.css`): si la pantalla termina en un bloque bordó, el
-bordó sigue hasta el borde. Una pantalla nueva que termine en `.mb-field` tiene que sumarse a ese selector.
+`viewportFit: "cover"` más el fondo de `<html>` (`globals.css`): si la pantalla termina en un bloque negro, el
+negro sigue hasta el borde. Una pantalla nueva que termine en `.mb-field` tiene que sumarse a ese selector.
 
 ### La web en la compu
 

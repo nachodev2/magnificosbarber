@@ -1,4 +1,4 @@
-import { useId, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useId, type CSSProperties, type ReactNode } from "react";
 import { DegradeHeadPath, DegradeSkin, DegradeTop, DegradeViewBox } from "@/components/brand/_paths/degrade";
 import { cn } from "@/lib/cn";
 
@@ -120,7 +120,10 @@ function Pole() {
       <span className="mb-pole-glass">
         <svg viewBox="0 0 40 160" preserveAspectRatio="none" className="mb-pole-stripes">
           {[0, 1, 2, 3, 4, 5].map((i) => (
-            <path key={i} d={`M0 ${i * 40 - 20}L40 ${i * 40 - 50}V${i * 40 - 30}L0 ${i * 40}Z`} fill="var(--mb-shop-pole)" />
+            <Fragment key={i}>
+              <path d={`M0 ${i * 40 - 20}L40 ${i * 40 - 50}v11L0 ${i * 40 - 9}Z`} fill="var(--mb-shop-pole)" />
+              <path d={`M0 ${i * 40}L40 ${i * 40 - 30}v11L0 ${i * 40 + 11}Z`} fill="var(--mb-shop-pole-alt)" />
+            </Fragment>
           ))}
         </svg>
       </span>
