@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 
 /**
  * Fila elegible (servicio, barbero, corte gratis): un diente del peine que sale del borde de la
- * pantalla. La elegida se invierte a bordó (.mb-picked). Es un botón real con aria-pressed:
+ * pantalla. La elegida se invierte (.mb-picked). Es un botón real con aria-pressed:
  * se navega con teclado y el estado no depende solo del color (aparece el check).
  */
 export function ChoiceRow({
