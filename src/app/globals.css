@@ -21,12 +21,12 @@
 
 /* Barras fijas de abajo: zona segura del iPhone + lugar para la burbuja. */
 @utility pb-bottom-safe {
-  padding-bottom: calc(max(1rem, env(safe-area-inset-bottom)) + var(--mb-host-badge));
+  padding-bottom: calc(max(1rem, env(safe-area-inset-bottom), var(--mb-device-bottom, 0px)) + var(--mb-host-badge));
 }
 
 /* Hojas (bottom sheets): solo la zona segura. Van en el top layer, por encima de la burbuja. */
 @utility pb-safe {
-  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom), var(--mb-device-bottom, 0px));
 }
 
 /* Botones sticky abajo a la derecha (Guardar del panel): quedan arriba de la burbuja. */
@@ -464,5 +464,282 @@ html:not(.mb-theme-changing) .mb-home-cape {
   ::view-transition-new(*) {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
+  }
+}
+
+/*
+ * La escena de la compu (src/components/stage/): la página va adentro de un iPhone.
+ */
+/* La página de afuera: se esconde antes de pintar y queda la pared hasta que llega la escena. */
+.mb-stage-on,
+.mb-stage-on body {
+  background: var(--mb-shop-wall);
+  overflow: hidden;
+}
+.mb-stage-on .mb-stage-page {
+  display: none;
+}
+/* La página de adentro: sin barra de scroll y con lugar para la rayita de abajo. */
+.mb-in-device {
+  --mb-device-bottom: 1.75rem;
+  scrollbar-width: none;
+}
+
+@layer components {
+  .mb-stage {
+    --px: 0;
+    --py: 0;
+    position: fixed;
+    inset: 0;
+    /* clip y no hidden: enfocar algo adentro del teléfono no tiene que correr la escena. */
+    overflow: clip;
+    background: var(--mb-shop-wall);
+    transition: background-color var(--mb-duration-slow) var(--mb-ease-out);
+    /* Alto del teléfono y, a partir de ahí, 1 --u = 0,1 mm del equipo real. */
+    --phone-h: min(100dvh - 3rem, 70rem);
+    --u: calc(var(--phone-h) / 1634);
+  }
+
+  .mb-phone {
+    position: absolute;
+    left: 50%;
+    top: calc((100dvh - var(--phone-h)) / 2);
+    width: calc(780 * var(--u));
+    height: var(--phone-h);
+    margin-left: calc(-390 * var(--u));
+    animation: mb-phone-in 800ms var(--mb-ease-drawer) both;
+  }
+  .mb-phone-body {
+    position: relative;
+    height: 100%;
+    padding: calc(25 * var(--u));
+    border-radius: calc(128 * var(--u));
+    background: var(--mb-device-bezel);
+    box-shadow:
+      0 0 0 calc(7 * var(--u)) var(--mb-device),
+      0 0 0 calc(9 * var(--u)) var(--mb-device-edge),
+      0 calc(30 * var(--u)) calc(90 * var(--u)) var(--mb-shop-shadow);
+  }
+  .mb-phone-screen {
+    position: relative;
+    height: 100%;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: calc(103 * var(--u));
+    background: var(--mb-field-surface);
+  }
+  .mb-phone-key {
+    position: absolute;
+    width: 1.6%;
+    border-radius: 2px;
+    background: var(--mb-device-edge);
+  }
+  .mb-phone-island {
+    position: absolute;
+    left: 50%;
+    top: calc(24 * var(--u));
+    width: calc(136 * var(--u));
+    height: calc(60 * var(--u));
+    margin-left: calc(-68 * var(--u));
+    border-radius: 999px;
+    background: #000;
+  }
+  /* La rayita para volver al inicio: se invierte sola sobre claro u oscuro. */
+  .mb-phone-home {
+    position: absolute;
+    left: 50%;
+    bottom: calc(14 * var(--u));
+    width: calc(240 * var(--u));
+    height: calc(8 * var(--u));
+    margin-left: calc(-120 * var(--u));
+    border-radius: 999px;
+    backdrop-filter: grayscale(1) invert(1) contrast(4);
+    pointer-events: none;
+  }
+  .mb-phone-status {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    height: 3.375rem;
+    padding: 0.25rem 1.75rem 0 2.5rem;
+    background: var(--mb-surface);
+    color: var(--mb-ink);
+    font-size: 1rem;
+    font-weight: 700;
+    transition:
+      background-color var(--mb-duration-slow) var(--mb-ease-out),
+      color var(--mb-duration-slow) var(--mb-ease-out);
+  }
+  .mb-phone-status[data-intro] {
+    animation: mb-status-intro 300ms var(--mb-ease-out) 1700ms backwards;
+  }
+  @keyframes mb-status-intro {
+    from {
+      background: var(--mb-field-surface);
+      color: var(--mb-field-surface);
+    }
+  }
+  @keyframes mb-phone-in {
+    from {
+      transform: translateY(40%);
+      opacity: 0;
+    }
+  }
+
+  .mb-wall {
+    position: absolute;
+    inset: 0 0 17dvh;
+    display: grid;
+    grid-template-columns: 1fr calc(780 * var(--u)) 1fr;
+    transform: translate(calc(var(--px) * -14px), calc(var(--py) * -8px));
+    transition: transform 500ms var(--mb-ease-out);
+  }
+  .mb-wall-side {
+    position: relative;
+    container-type: inline-size;
+  }
+  .mb-frame {
+    position: absolute;
+    padding: 1.6cqw;
+    background: var(--mb-shop-frame);
+    box-shadow: 0 0.6cqw 2.4cqw var(--mb-shop-shadow);
+    animation: mb-frame-in 500ms var(--mb-ease-out) calc(200ms + var(--i) * 70ms) both;
+  }
+  .mb-frame-mat {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--mb-shop-mat);
+  }
+  @keyframes mb-frame-in {
+    from {
+      opacity: 0;
+      transform: translateY(-14px);
+    }
+  }
+
+  .mb-look {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--fig-field);
+    --fig-cape: #3b0f15;
+    --fig-collar: #efe9e1;
+  }
+  .mb-look-clasico {
+    --fig-field: #efe9e1;
+    --fig-skin: #c27a4c;
+    --fig-skin-shade: #a9633a;
+  }
+  .mb-look-claro {
+    --fig-field: #3b0f15;
+    --fig-cape: #efe9e1;
+    --fig-collar: #141414;
+    --fig-skin: #e2ab83;
+    --fig-skin-shade: #c98d64;
+    --fig-ear: #a86a45;
+    --fig-hair: #6b3a1e;
+    --fig-swirl: #b98660;
+  }
+  .mb-look-cano {
+    --fig-field: #a9633a;
+    --fig-cape: #141414;
+    --fig-skin: #dda27c;
+    --fig-skin-shade: #c1835c;
+    --fig-ear: #9a5f3d;
+    --fig-hair: #d9d2ca;
+    --fig-swirl: #a89a8d;
+  }
+  .mb-look-linea {
+    --fig-field: #e4ddd5;
+    --fig-skin: #7e4524;
+    --fig-skin-shade: #673617;
+    --fig-ear: #4b260f;
+    --fig-hair: #140a0a;
+    --fig-swirl: #6a4a44;
+  }
+  .mb-look-tool {
+    --fig-field: #c27a4c;
+    --fig-tool: #f7f3ee;
+    --fig-tool-shade: #d6cabd;
+  }
+
+  .mb-pole {
+    position: absolute;
+    left: 6%;
+    top: 14%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 9cqw;
+    height: 52cqw;
+    animation: mb-frame-in 500ms var(--mb-ease-out) 200ms both;
+  }
+  .mb-pole-cap {
+    flex: none;
+    width: 100%;
+    height: 7cqw;
+    border-radius: 5cqw 5cqw 0 0;
+    background: var(--mb-shop-metal-shade);
+  }
+  .mb-pole-glass {
+    position: relative;
+    flex: 1;
+    width: 76%;
+    overflow: hidden;
+    background: var(--mb-shop-pole-base);
+  }
+  .mb-pole-stripes {
+    position: absolute;
+    inset: 0 0 auto;
+    width: 100%;
+    height: 133.33%;
+    animation: mb-pole-turn 5s linear infinite;
+  }
+  @keyframes mb-pole-turn {
+    to {
+      transform: translateY(-25%);
+    }
+  }
+
+  .mb-counter {
+    position: absolute;
+    inset: auto 0 0;
+    height: 17dvh;
+    transition: transform 500ms var(--mb-ease-out);
+    transform: translateX(calc(var(--px) * -28px));
+  }
+  .mb-counter-top {
+    position: absolute;
+    inset: 0 -5vw;
+    background: var(--mb-shop-counter);
+    border-top: 0.9dvh solid var(--mb-shop-counter-edge);
+  }
+  .mb-counter-side {
+    position: absolute;
+    bottom: 100%;
+    display: flex;
+    align-items: flex-end;
+    gap: 1.4vw;
+    width: calc(50vw - 430 * var(--u));
+    height: min(24dvh, 15vw);
+  }
+  .mb-counter-side:nth-child(2) {
+    right: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mb-phone,
+    .mb-frame,
+    .mb-pole,
+    .mb-pole-stripes,
+    .mb-phone-status {
+      animation: none !important;
+    }
+    .mb-wall,
+    .mb-counter {
+      transform: none;
+    }
   }
 }

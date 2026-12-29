@@ -7,6 +7,7 @@ import { createContext, useContext, useEffect, useId, useState, useTransition, t
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
+import { leaveTo } from "@/lib/stage";
 import { formatArs } from "@/lib/format";
 import { fadeUp, transition } from "@/lib/motion";
 import { getCheckoutOptions, refreshCart, startCheckout } from "../checkout";
@@ -139,7 +140,7 @@ function CartContents({ onClose }: { onClose: () => void }) {
       if (res.ok) {
         setRedirecting(true);
         cart.clear();
-        window.location.assign(res.url);
+        leaveTo(res.url);
         return;
       }
       if (res.code === "auth") {
