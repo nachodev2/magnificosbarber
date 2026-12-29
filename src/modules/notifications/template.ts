@@ -4,9 +4,9 @@ import { env } from "@/lib/env";
 /**
  * Plantilla HTML mínima para los avisos: texto, links clickeables y la marca arriba.
  * Los clientes de mail no leen variables CSS, por eso los colores van acá (mismos valores
- * que src/styles/tokens.css: bordó, hueso y negro). Si cambia la identidad, cambiar acá también.
+ * que src/styles/tokens.css: tema claro). Si cambia la identidad, cambiar acá también.
  */
-const BRAND = { primary: "#3B0F15", paper: "#EFE9E1", ink: "#141414", muted: "#5C5552" };
+const BRAND = { primary: "#2B2B2F", paper: "#E8E6E7", ink: "#0F0F11", muted: "#55545A" };
 
 const escape = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

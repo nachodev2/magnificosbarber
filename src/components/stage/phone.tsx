@@ -8,7 +8,7 @@ const MIN_WIDTH = 360;
 const MAX_WIDTH = 440;
 
 /**
- * iPhone 18 Pro Max en Burgundy. Medidas de Apple: 163,4 × 78 mm, pantalla de 2868 × 1320 a 460 ppi
+ * iPhone 18 Pro Max, en grafito. Medidas de Apple: 163,4 × 78 mm, pantalla de 2868 × 1320 a 460 ppi
  * (158,4 × 72,9 mm). En CSS, 1 --u = 0,1 mm (globals.css, .mb-phone).
  */
 export function Phone({ frameRef }: { frameRef: RefObject<HTMLIFrameElement | null> }) {

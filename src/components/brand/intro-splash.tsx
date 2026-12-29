@@ -21,7 +21,7 @@ const introScript = `try{if(!document.documentElement.classList.contains("${STAG
 
 /**
  * Intro al abrir la página: MAGNÍ / FICOS (el logotipo cortado al medio) entran desde el corte,
- * se quedan un instante y seis pasadas de máquina levantan el fondo bordó
+ * se quedan un instante y seis pasadas de máquina levantan el fondo negro
  * hasta que aparece la página. ~1,5 s en total, solo CSS (anda antes de que cargue el JS), solo transform
  * y opacity. Con "reducir movimiento" es un fundido corto. Estilos: .mb-intro en globals.css.
  */
@@ -29,7 +29,7 @@ export function IntroSplash() {
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: introScript }} />
-      <div aria-hidden="true" data-theme="hueso" className="mb-intro">
+      <div aria-hidden="true" data-theme="oscuro" className="mb-intro">
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <span key={i} className="mb-intro-pass" style={{ "--i": i } as CSSProperties} />
         ))}
