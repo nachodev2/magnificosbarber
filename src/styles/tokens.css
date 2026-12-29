@@ -82,3 +82,37 @@
   --mb-duration-base: 220ms;
   --mb-duration-slow: 300ms;
 }
+
+/* La escena de la compu (src/components/stage/): la barbería y el teléfono. */
+:root {
+  --mb-shop-wall: #d6cabd;
+  --mb-shop-counter: #2b0a0f;
+  --mb-shop-counter-edge: #4a1820;
+  --mb-shop-frame: #3b0f15;
+  --mb-shop-mat: #f7f3ee;
+  --mb-shop-item: #3b0f15;
+  --mb-shop-metal: #f7f3ee;
+  --mb-shop-metal-shade: #a89a8d;
+  --mb-shop-accent: #c27a4c;
+  --mb-shop-glass: rgba(247, 243, 238, 0.55);
+  --mb-shop-liquid: #a9633a;
+  --mb-shop-pole: #3b0f15;
+  --mb-shop-pole-base: #f7f3ee;
+  --mb-shop-shadow: rgba(43, 10, 15, 0.22);
+  --mb-device: #5b1a27;
+  --mb-device-edge: #8c4250;
+  --mb-device-bezel: #0a0607;
+}
+[data-theme="bordo"] {
+  --mb-shop-wall: #2a090e;
+  --mb-shop-counter: #140405;
+  --mb-shop-counter-edge: #3b0f15;
+  --mb-shop-frame: #cbb9b5;
+  --mb-shop-item: #6e2833;
+  --mb-shop-metal: #e4ddd5;
+  --mb-shop-metal-shade: #8a7672;
+  --mb-shop-glass: rgba(239, 233, 225, 0.22);
+  --mb-shop-pole: #6e2833;
+  --mb-shop-pole-base: #efe9e1;
+  --mb-shop-shadow: rgba(10, 2, 3, 0.5);
+}

@@ -16,6 +16,7 @@ import { CustomerIdentify } from "@/modules/otp/components/customer-identify";
 import type { CustomerSession } from "@/modules/otp";
 import { createBookingAction, getAvailabilityAction, type DayDTO } from "../actions";
 import { initials, whenText, whenTitle } from "../display";
+import { leaveTo } from "@/lib/stage";
 import { todayLocal } from "../time";
 import type { BookingBarber, BookingService } from "../queries";
 import { planParty } from "../party";
@@ -193,7 +194,7 @@ export function BookingFlow({
       });
       if (res.ok) {
         setTermsOpen(false);
-        if (res.external) window.location.assign(res.redirectTo);
+        if (res.external) leaveTo(res.redirectTo);
         else router.push(res.redirectTo);
         return;
       }
